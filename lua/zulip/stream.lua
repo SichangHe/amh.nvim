@@ -13,7 +13,10 @@
 --- without the full stop the recognizer puts at each pause. The partials keep the old text.
 --- With `--standby WORDS` (a wstt whose `help` names it) only the keyword spotter runs until it hears one of WORDS or stdin says `live`; then the text comes as ever, from about
 --- 2 s before the word, until stdin says `standby S` (S: the audio second of the last keyword handled here; wstt stays live when it spotted another of WORDS after that).
---- `mode: live T` / `mode: standby T` answers each of them. In standby the last partial is repeated every 5 s as a sign of life; `speech: start T` / `speech: end T` are not used yet.
+--- `mode: live T` / `mode: standby T` answers each of them. In standby the last partial is repeated every 5 s as a sign of life; `speech: start T` / `speech: end T` (a trained
+--- speech detector) tell when the human talks: it stops the app's own prompts, as the first words of a text do while the large model runs. Only used from a wstt that knows `--audio-to`
+--- (v0.12.17): the one before also tells them without echo cancellation, where the prompts themselves count as speech.
+--- `mic: NAME T` (with `--device NAME|default`): the microphone in use, at the start and at each change; the take goes on across a change, the time without a microphone is silence in it.
 --- `done: T`: everything said before audio second T is transcribed and printed (or had no words); the core waits for it instead of guessing from the text whether a reply is complete.
 --- `lost: T1 T2`: the model failed twice on the speech between those seconds, its words never come: the human is told.
 local config = require("zulip.config")
@@ -91,7 +94,16 @@ function M.parser()
                     items[#items + 1] = { kind = "mode", mode = now_in, seconds = tonumber(since) }
                     goto continue
                 end
-                if buf:match("^speech: ") then goto continue end
+                local speech = buf:match("^speech: (%a+) [%d.]+$")
+                if speech then
+                    items[#items + 1] = { kind = "speech", on = speech == "start" }
+                    goto continue
+                end
+                local mic, mic_s = buf:match("^mic: (.*) ([%d.]+)$")
+                if mic then
+                    items[#items + 1] = { kind = "mic", name = mic, seconds = tonumber(mic_s) }
+                    goto continue
+                end
                 local done = tonumber(buf:match("^done: ([%d.]+)$"))
                 local lost_from, lost_to = buf:match("^lost: ([%d.]+) ([%d.]+)$")
                 if lost_from then
@@ -142,6 +154,12 @@ function M.can(option)
     return helps[key] ~= false and helps[key]:find(option, 1, true) ~= nil
 end
 
+--- `voice.device` for `wstt record --device`: a name, else `default`, which follows the Mac's input device. An index means something to ffmpeg only.
+local function device()
+    local d = config.voice.device
+    return (d == "auto" or d == "" or tonumber(d)) and "default" or d
+end
+
 --- Start `record`; `on_partial(text)` gets each partial, `on_exit(result)` the end (`result.stdout` is the final text).
 --- The returned object takes `write("q")` (SIGINT: finish and print the final text) and `kill(signal)` like the recorder of
 --- the ffmpeg path, so the callers stop it the same way. `standby`: the words that wake the large model (nil: it always runs); `mode` of the object is then what wstt said last,
@@ -153,6 +171,9 @@ function M.start(language, handlers, standby)
     end
     if standby and M.can("--standby") and M.can("done:") then vim.list_extend(cmd, { "--standby", standby }) else standby = nil end
     if config.voice.join and M.can("--join") then cmd[#cmd + 1] = "--join" end
+    -- 🧑 2026-12-26 "does not handle switching. Input devices automatically"
+    if M.can("--device") then vim.list_extend(cmd, { "--device", device() }) end
+    local tells_speech = M.can("--audio-to")
     local said = {}   -- the text of each committed segment
     local log = require("zulip.voice").log
     log("stream: starting %s", table.concat(cmd, " "))
@@ -184,6 +205,10 @@ function M.start(language, handlers, standby)
                     elseif item.kind == "mode" then
                         if rec.mode ~= item.mode then log("stream: %s from %.2f s of the take", item.mode == "standby" and "standby, only the keyword spotter runs" or "the large model runs", item.seconds or 0) end
                         rec.mode = item.mode
+                    elseif item.kind == "speech" then
+                        if tells_speech and handlers.on_speech then handlers.on_speech(item.on) end
+                    elseif item.kind == "mic" then
+                        log("stream: microphone %s from %.2f s of the take", item.name, item.seconds)
                     elseif item.kind == "lost" then
                         log("stream: %.1f s of speech could not be transcribed", item.seconds)
                         vim.notify(("zulip voice: %.0f s of what you said could not be transcribed: please say it again"):format(math.max(1, item.seconds)), vim.log.levels.ERROR)

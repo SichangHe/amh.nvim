@@ -65,6 +65,7 @@ return {
         play_cmd = { "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-i", "-" },
         --- Microphone: `auto` (macOS: the first real microphone that delivers a signal, skipping BlackHole, Zoom and the like),
         --- else an `avfoundation` device name such as `MacBook Pro Microphone`, an index, or `default`; `:ZulipVoiceDevice` lists and picks.
+        --- `wstt record` (with `--device`) uses the named one while it is connected; with the others it follows the Mac's input device, also while it runs.
         device = "auto",
         --- Keep recent voice (`:ZulipVoiceRecent on|off`, saved): a rolling recording of the microphone while voice control or dictation has it open,
         --- a few MB (at least 5 minutes, oldest dropped first) in `stdpath("state")/zulip_recent`; `:ZulipVoiceLog` also uploads it, `:ZulipVoiceRecent` replays it

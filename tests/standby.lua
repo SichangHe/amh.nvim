@@ -32,8 +32,8 @@ local A = { key = "1/a", name = "a", stream_id = 1, topic = "a", channel = "c" }
 require("zulip.sidebar").start_events, require("zulip.sidebar").refresh = function() end, function() end
 require("zulip.sidebar").rows = { A }
 -- the made-up wstt
-local old, asked, told, err, spawn = false, nil, {}, nil, voice.spawn
-stream.can = function(o) return not old and (o == "--standby" or o == "done:") end
+local old, v16, asked, told, err, spawn = false, false, nil, {}, nil, voice.spawn
+stream.can = function(o) return not old and (o == "--standby" or o == "done:" or not v16 and (o == "--device" or o == "--audio-to")) end
 voice.spawn = function(cmd, opts, on_exit)
     if not vim.tbl_contains(cmd, "record") then return spawn(cmd, opts, on_exit) end
     asked, err, told = cmd, function(s) opts.stderr(nil, s) end, {}
@@ -54,6 +54,7 @@ conv.open(A)
 hf.toggle(conv.ctxs[A.key])
 wait(3000, function() return hf.on end)
 ck("wstt starts in standby with the start and the command word", table.concat(asked, " "):find("--standby ATTENTION,TORNADO", 1, true), asked)
+ck("and follows the Mac's input device", table.concat(asked, " "):find("--device default", 1, true), asked)
 err("recording; press Control-C to finish\n") mode("standby", 0)
 wait(2600)
 ck("nothing is asked while nothing is needed", #told == 0, told)
@@ -86,6 +87,31 @@ ck("and is undone by its transcript", wait(6000, function() return not open() en
 ck("wstt sleeps again", wait(6000, function() return last() == "standby 40.000" end), told)
 mode("standby", 45)
 
+-- the human talks, with no word that opens a mode: the prompt being said stops, nothing opens, and a start word in the same speech or later still works
+local steps, step = {}, hf.step
+hf.step = function(tag, ...) steps[#steps + 1] = tag return step(tag, ...) end
+local stops = 0
+local stop_sound = hf.act.stop_sound
+hf.act.stop_sound = function(...) stops = stops + 1 return stop_sound(...) end
+local say = voice.say
+voice.say = function() end   -- a prompt that goes on
+hf.step(22, "bridge")   -- "Now on bridge"
+wait(100)
+err("\nspeech: start 46.000\n")
+ck("speech stops the prompt", wait(1000, function() return stops > 0 end), steps)
+err("\nspeech: end 47.000\n") wait(300)
+ck("it opens nothing, and it is over", not open() and steps[#steps] == 8, steps)
+voice.say = say
+err("\nspeech: start 47.500\n") wait(200)
+err("\nkws: ATTENTION t=48.000\n") mode("live", 47)
+ck("the start word in that speech opens a reply", wait(1000, open), steps)
+err("\nspeech: end 49.000\n") wait(200)
+partial("Attention. Third one.") wait(400) err("\nkws: TOMATO t=49.500\n") partial("Tomato.")
+ck("which goes whole", wait(8000, function() return #sent > 2 end) and sent[3] == "Third one.", sent)
+ck("and wstt sleeps", wait(6000, function() return last() == "standby 49.500" end), told)
+mode("standby", 50)
+hf.step = step
+
 -- speech the model failed on
 err("\nlost: 50.000 53.200\n")
 ck("lost speech is said", wait(1000, function() return (said[#said] or ""):find("3 s of what you said", 1, true) ~= nil end), said)
@@ -103,6 +129,18 @@ ck("speech soon after may still be the reply: wstt is not told to sleep for 3 s"
 ck("then it is", wait(4000, function() return last() == "standby 60.000" end), told)
 mode("standby", 75)
 
+-- the human puts on a headset in the middle of a reply: the take goes on, the reply goes whole, and wstt sleeps after it
+err("\nkws: ATTENTION t=80.000\n") mode("live", 78)
+ck("a reply opens", wait(1000, open), told)
+local n_sent = #sent
+partial("Attention. Before the change") wait(300)
+err("\nmic: AirPods Pro 2 83.500\n") wait(300)
+partial("and after it.") wait(400) err("\nkws: TOMATO t=88.000\n") partial("Tomato.")
+ck("a reply said across a change of microphone goes whole", wait(8000, function() return #sent > n_sent end) and sent[#sent] == "Before the change and after it.", sent)
+ck("and wstt is told to sleep", wait(6000, function() return last() == "standby 88.000" end), told)
+mode("standby", 90)
+ck("the log names the microphone", table.concat(voice.log_lines(), "\n"):find("microphone AirPods Pro 2 from 83.50 s", 1, true), nil)
+
 -- wstt that never follows is told again, slowly
 hf.toggle(conv.ctxs[A.key]) wait(300)
 voice.STANDBY_AGAIN_MS = 600
@@ -110,6 +148,22 @@ hf.toggle(conv.ctxs[A.key]) wait(3000, function() return hf.on end)
 take = "" err("recording; press Control-C to finish\n") mode("live", 0)
 wait(4000)
 ck("a wstt that stays live is told again", #told >= 2 and #told <= 5, told)
+hf.toggle(conv.ctxs[A.key]) wait(300)
+-- a microphone chosen by name; an index says nothing to wstt; v0.12.16 knows no --device, and its `speech:` lines may be the prompt itself
+for chosen, given in pairs({ ["MacBook Pro Microphone"] = "MacBook Pro Microphone", ["2"] = "default", auto = "default" }) do
+    v.device = chosen
+    hf.toggle(conv.ctxs[A.key]) wait(3000, function() return hf.on end)
+    ck("device " .. chosen, vim.tbl_contains(asked, "--device") and asked[vim.fn.index(asked, "--device") + 2] == given, asked)
+    hf.toggle(conv.ctxs[A.key]) wait(300)
+end
+v16 = true
+hf.toggle(conv.ctxs[A.key]) wait(3000, function() return hf.on end)
+err("recording; press Control-C to finish\n") mode("standby", 0)
+local speech, n_speech = hf.speech, 0
+hf.speech = function(...) n_speech = n_speech + 1 return speech(...) end
+err("\nspeech: start 1.000\n") wait(300)
+ck("v0.12.16: no --device, and its speech lines are not used", not vim.tbl_contains(asked, "--device") and vim.tbl_contains(asked, "--standby") and n_speech == 0, { asked, n_speech })
+hf.speech = speech
 hf.toggle(conv.ctxs[A.key]) wait(300)
 -- an older wstt, and words of one's own
 old = true

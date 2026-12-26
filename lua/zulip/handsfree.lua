@@ -530,15 +530,30 @@ end
 --- Whether words are needed now (the core's `wants_text`); while they are not, the keyword spotter alone may listen.
 function M.wants_text() return M.on == true and lib ~= nil and lib.vs_wants_text(h, core.now()) == 1 end
 
+local talking, over   -- the utterance the core was told of by the speech detector alone, while it goes on and when it ended without a word that opens a mode
+--- The human started (`on`) or stopped talking while the recognizer sleeps; `utt`: the id a text of it would have. No text comes unless a keyword wakes the recognizer (`M.kws`).
+function M.speech(on, utt)
+    if on then
+        if not M.on or voice.session or M.wants_text() then return end
+        push_threads()
+        seen_utt, talking, over = math.max(seen_utt, utt), utt, nil
+        M.step(TAG.onset, "", utt)
+    elseif talking then
+        local id = talking
+        talking = nil
+        if M.on and not M.wants_text() then over = id M.step(TAG.failed, "", id) end   -- in a mode its text is still to come
+    end
+end
+
 --- An on-device keyword; `seconds` is the audio clock of the word (`kws: WORD t=SECONDS`).
 --- `utt`: the recognizer slept, so no text told of the speech that holds the word: the utterance its text will have, which the core hears of first (it binds the word to it, and undoes
 --- a false hit by its transcript). Returns whether the core was told of `utt`.
 function M.kws(word, _, seconds, utt)
     if not M.on or voice.session then return end
-    local heard = utt ~= nil and utt > seen_utt and not M.wants_text()
-    if heard then
+    local heard = utt ~= nil and (utt > seen_utt or utt == talking or utt == over) and not M.wants_text()
+    if heard and utt ~= talking then
         push_threads()
-        seen_utt = utt
+        seen_utt, over = utt, nil
         M.step(TAG.onset, "", utt)
     end
     voice.log("voice control: on-device keyword %s", word)
@@ -651,7 +666,7 @@ function M.toggle(ctx)
             return vim.notify("zulip voice: " .. err, vim.log.levels.ERROR)
         end
         M.on = true
-        seen_utt, dictating = 0, false
+        seen_utt, dictating, talking, over = 0, false, nil, nil
         M.push_config()
         M.step(TAG.voice_on, "", 1)
         poll = vim.uv.new_timer()

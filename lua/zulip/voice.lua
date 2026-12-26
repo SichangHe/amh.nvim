@@ -594,7 +594,7 @@ function M.resolve_device(on_done)
     end)
 end
 
---- Choose the microphone: `device` is an index or `default`; without it, pick from the list.
+--- Choose the microphone: `device` is a name, an index (not for wstt, which then follows the default) or `default`; without it, pick from the list.
 function M.choose_device(device)
     if device and device ~= "" then
         config.voice.device = device
@@ -607,9 +607,9 @@ function M.choose_device(device)
         end
         vim.ui.select(devices, { prompt = "Microphone", format_item = function(d) return d.index .. " " .. d.name end }, function(choice)
             if choice then
-                config.voice.device = choice.index
+                config.voice.device = choice.name   -- an index changes when a device comes or goes, and wstt knows names only
                 require("zulip.state").save()
-                vim.notify("zulip voice: microphone " .. choice.index .. " " .. choice.name)
+                vim.notify("zulip voice: microphone " .. choice.name .. (M.listener and ", from the next time voice control is turned on" or ""))
             end
         end)
     end)
@@ -1320,6 +1320,7 @@ function M.listen_stream(on_text, on_done, on_kws)
             if on_kws(word, tr, seconds, id) then listener.hit = { id = id, seconds = seconds or 0 } end
         end or nil,
         on_partial = partial,
+        on_speech = function(on) if listener.recorder.mode == "standby" or not on then require("zulip.handsfree").speech(on, stream.id(tr)) end end,
         on_done = function(seconds)
             local hf = require("zulip.handsfree")
             if not hf.tells_progress() then return end
@@ -1347,6 +1348,7 @@ function M.listen_stream(on_text, on_done, on_kws)
                 log("stream: wstt record failed: %s", vim.trim(result.stderr or ""))
             end
             M.listener = nil
+            require("zulip.handsfree").speech(false)   -- its end is not told any more
             if listener.restarting then
                 if listener.quit then
                     local cmd = vim.list_extend(vim.deepcopy(config.voice.local_stt), { "quit" })
@@ -1434,7 +1436,7 @@ function M.detach_listener()
     end
     local noop = function() end
     local h = l.recorder.handlers
-    h.on_partial, h.on_kws, h.on_ready, h.on_output, h.on_segment, h.on_clip_end, h.on_join, h.on_done = noop, noop, noop, noop, noop, noop, noop, noop
+    h.on_partial, h.on_kws, h.on_ready, h.on_output, h.on_segment, h.on_clip_end, h.on_join, h.on_done, h.on_speech = noop, noop, noop, noop, noop, noop, noop, noop, noop
     h.on_exit = function() _G.__zulip_stream = nil end
     _G.__zulip_stream = { recorder = l.recorder, tracker = l.tracker, take = { text = l.take_text or "", id = require("zulip.stream").id(l.tracker) }, pid = l.recorder.pid, core_path = require("zulip.core").loaded_path }
     log("stream: left running for the reload (pid %d)", l.recorder.pid)
