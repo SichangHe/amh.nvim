@@ -22,6 +22,7 @@
 - microphone: `resolve_device`; `auto` on macOS lists avfoundation devices, drops virtual ones, probes candidates for 0.5 s and caches the first with a nonzero signal; all-zero capture clears the cache and reports with the device list
 - `log`: in-memory ring of 2000 lines (frame levels every 5 s), sent in parts of 9000 characters (frames, levels, cuts, uploads, transcripts, insertions); `:ZulipVoiceLog` sends it with the relay `log` op
 - recent voice (`recent.lua`, `voice.recent`): `ffmpeg` segments of 20 s AAC in `stdpath("state")/zulip_recent`; the voice core (`rc_*`) says which oldest to delete and whether a log uploads them (one tar with `timeline.txt`; the relay unpacks it beside `client.log` under `recent/`)
+    - known fault (found Dec 26 2026): at 96000 Hz the files hold only 0.40-0.46 of their stated length. ffmpeg 8.0.1 `libavdevice/avfoundation.m` keeps one audio buffer and drops it unread when the next one comes, and `fftools/ffmpeg_demux.c` sleeps 10 ms after an empty read; buffers there probably come every 5 ms (not measured). At 24000 Hz (21 ms) nothing is lost. No ffmpeg option helps; the way out is to take the sound from wstt (`--audio-to`)
 - a request also while any request waits, one shared read of the relay channel every 3 s (`FALLBACK_MS`), because the event queue can lose results across reconnects; registration backfills the whole channel
 - `send_when_done` (`<CR>` while recording): flags the session, stops the recorder; `close` writes the buffer once every piece is in
 - `check` (`:ZulipVoiceCheck`): plays 0.3 s of silence, records 4 s, transcribes it, pings the service
@@ -60,3 +61,17 @@ tests: `tests/voice.lua` against the live service; speaker and microphone replac
 
 `lua/zulip/switch.lua`: `matches` ranks threads by squashed name (exact, prefix, substring, edit distance); `run` opens or asks via `vim.ui.select`; handsfree `switch_to` uses it and keeps `choice` for "first/second/third"
     - dictation diagnostics: log lists playback state at start, capture stats (mean, max, floor, clipped samples); the last 2 min of raw audio is saved to `stdpath("cache")/zulip/last_dictation.wav`; `hold` kills every player process
+
+standby (Dec 26 2026; `voice.standby`, default true; `stream.lua`, `voice.lua` `follow`, `handsfree.lua`)
+- 🧑 "we should only run the smaller model. At all time and run the large model only for. Input and command mode"
+- `wstt record --standby ATTENTION,TORNADO` runs only the keyword spotter until a listed word or our `live`. Used only when `wstt help` names it (`stream.can`, asked once per binary version); an older wstt works as before
+- the core says whether text is needed (`vs_wants_text(h, core.now())`: its own clock, not `vim.uv.now()`); the plugin only carries it out: `live` at once, `standby S` after 2 s without need, again every 10 s, because wstt never goes back by itself (S = time of the newest `kws:` line handled; wstt ignores it if a listed word came later)
+- lines of wstt, times in seconds of audio
+    - `kws: WORD t=S`; `mode: live T` / `mode: standby T` answers every `live` and `standby`; always `live` when the spotter's model is missing
+    - `done: T`: all said before T is printed or had no words; the only proof that text is complete. `lost: T1 T2`: a model run failed twice
+    - `seg:` may come after `mode: standby`; the last partial is repeated every 5 s in standby
+- why `done:` exists: on a slow Mac the first words come seconds late, and guesses by silence (6 s without words, 8 s deaf check, end of reply) lost a reply or cut it to its last word. With `done:` the core waits for the recognizer (`Transcribed`, core `DESIGN.md`)
+- price: a start or command word the spotter misses is no longer caught by the large model (2 of 54 in 6.3 h of logs), and speech without such a word does not stop the app's own prompts
+- tests: `standby.lua`; `standby_real.lua` plays raw wstt lines at their real times (record: wstt's stderr of a made-up clip, unedited); `standby_command.lua`. No test joins the real plugin, real wstt and a microphone
+
+releasing: `main` installs itself on the human's computer once the `test` workflow is green, so push an exact commit (`git push origin SHA:refs/heads/main`), never `HEAD` from a waiting job, and keep unapproved work in a worktree
