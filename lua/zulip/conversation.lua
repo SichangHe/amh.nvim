@@ -935,6 +935,14 @@ function M.outbox_add(item)
 end
 --- How many messages wait in the outbox.
 function M.outbox_count() return require("zulip.outbox").count() end
+--- Sends `text` to `conversation`, whatever is shown now: no window, compose box or typed text is touched.
+function M.send_text(conversation, text)
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n"))
+    vim.b[buf].zulip_conversation = conversation
+    send(buf)
+end
+
 --- Stop the outbox timer (a reload).
 function M.shutdown() require("zulip.outbox").shutdown() end
 

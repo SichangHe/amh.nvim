@@ -23,6 +23,7 @@ local STATE = { session = 1, command = 2, suspended = 4, choice = 8, held = 16, 
 local EARCON = { ready = "ready", command = "command", done = "done", cancel = "cancel", empty = "empty", tick = "tick", pulse_input = "pulseInput", pulse_command = "pulseCommand", error = "error", nothing = "nothing",
     updated = "updated", interrupted = "interrupted", disconnected = "disconnected", limited = "limited", notice = "notice", reload = "reload", ["end"] = "end" }
 local timers, rows_by_name = {}, {}
+local rows_seen = {}   -- every thread shown or listed, by name: a late reply may be for one that has left the list
 local after_session   -- the core's answer, at a session's start, to what follows it (`decide_after_session`)
 local seen_utt, dictating, last_key, was_playing, had_content, was_run = 0, false, nil, false, false, nil
 local poll
@@ -76,6 +77,7 @@ local function push_threads()
     for i, r in ipairs(rows) do
         local name = (r.name or ""):gsub("^urgent > ", "urgent · ")   -- the core treats urgent-channel threads specially
         rows_by_name[name] = r
+        rows_seen[name] = r
         out[#out + 1] = ranks and ("%s\t%d\t%d\t%s\t%d\t%d"):format(name, #rows - i, r.n_unread or 0, r.topic and prio[r.topic] or "", r.topic and closed[r.topic] and 1 or 0, vim.tbl_contains(urgent, r.channel) and 1 or 0)
             or ("%s\t%d"):format(name, #rows - i)
     end
@@ -136,6 +138,7 @@ local function switch_row(row)
 end
 
 local act = {}
+M.act = act   -- for the tests
 local AUTOPLAY = 2   -- `dict_send_now`: 1 resume reading, 2 autoplay
 --- At a session's start: what the core says follows it, from whether a reading plays now (read by the next `act.play`; any other reading act drops it).
 local function decide_after_session()
@@ -238,9 +241,22 @@ end
 function act.draft(a) local reply = follow_shown(); if reply then show(reply, a.text) end end
 -- speech whose transcription failed goes with the reply as audio: the recognizer here is a stream, which has no clips to fail
 function act.unheard(a) voice.log("voice core: could not be transcribed: %s", a.text) end
+--- Sends `text` to the thread the core names, which is not the one shown. 🧑 2026-12-19 "things get sent to the wrong thread": never to the one shown instead.
+local function send_to(name, text)
+    local listed = name:gsub("^urgent > ", "urgent · ")   -- as `push_threads` names it
+    local row = rows_by_name[listed] or rows_seen[name] or rows_seen[listed]
+    voice.log("voice control: reply for %s, not the conversation shown: %s: %q", name, row and "sent there" or "NOT sent, it is not in the list", text)
+    if row then require("zulip.conversation").send_text(row, text) end
+    vim.notify(row and ("zulip voice: reply sent to " .. name .. ": " .. text) or ("zulip voice: not sent, " .. name .. " is not in the list: " .. text), row and vim.log.levels.INFO or vim.log.levels.ERROR)
+end
+--- Late speech of a reply sent by hand, for the thread that reply went to (audio, `a.utts`, only from shells that record clips: see `act.unheard`).
+function act.send_late(a) if a.text ~= "" then send_to(a.thread, a.text) end end
 function act.send(a)
     -- 🧑 2026-12-19 "things get sent to the wrong thread": the core names the thread the end word was heard in; a reply dictated there goes there, not to a thread opened since
-    local reply = (M.reply and a.thread and a.thread ~= "" and M.reply.thread == a.thread) and M.reply or follow_shown()
+    local reply = (M.reply and a.thread and a.thread ~= "" and M.reply.thread == a.thread) and M.reply or nil
+    local here = require("zulip.conversation").current
+    if not reply and a.thread and a.thread ~= "" and here and here.name ~= a.thread then return send_to(a.thread, a.text) end   -- it ended before its last words were there, and another thread was opened
+    reply = reply or follow_shown()
     if not reply or not reply.buf then
         -- one step ended command mode, opened the reply and sent it: it never had a box (playtest 2026-12-23: "attention, yes please, tomato" said in command mode was lost)
         open_reply(false)
@@ -351,6 +367,7 @@ function step_now(tag, text, a, b, c, d)
         if kind == "sound" then a_ = { id = tonumber(f[2]), earcon = f[3] == "earcon" and f[4] or nil, say = f[3] == "say" and prompt(f[4]) or nil, announce = f[3] == "announce" and f[4] or nil, urgent = f[3] == "urgent" and { topic = f[4], speak = f[5] == "1" } or nil, waiting = f[3] == "waiting" or nil }
         elseif kind == "navigate" then a_ = { nav = { dir = tonumber(f[2]), count = tonumber(f[3]), whole = f[4] == "1", unread = f[5] == "1", restart = f[6] == "1", end_ = f[7] == "1" } }
         elseif kind == "send" then a_ = { text = f[2], thread = f[3] }
+        elseif kind == "send_late" then a_ = { thread = f[2], text = f[3] or "" }
         elseif kind == "notify" then a_ = { prompt = prompt(f[2]) }
         elseif kind == "warm" then a_ = { names = { unpack(f, 2) } }
         elseif kind == "read_from" then a_ = { id = tonumber(f[2]), chunk = tonumber(f[3]) }
@@ -394,6 +411,7 @@ end
 local function sync_thread()
     local cur = require("zulip.conversation").current
     if cur and cur.key ~= last_key then
+        if cur.name then rows_seen[cur.name] = cur end
         -- the list's count: the one kept in `cur` is from when the thread was first opened (playtest 2026-12-23: "switch back" to a thread cut off while it was read, read nothing)
         local row = vim.iter(require("zulip.sidebar").rows or {}):find(function(r) return r.key == cur.key end) or cur
         if last_key then push_threads(); M.step(TAG.thread, cur.name or "", (row.n_unread or 0) > 0 and 1 or 0)
