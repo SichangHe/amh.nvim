@@ -1228,6 +1228,9 @@ end
 
 M.STREAM_DEAD_MS = 10000
 M.KWS_DEAF_MS = 8000
+-- `wstt record --standby`: how long no words must be needed before the large model stops (a word said right after a mode is still transcribed), how long wstt gets to follow before
+-- it is told again, and how long a wstt that says how far it is may take to get past a spotted word (a slow Mac: 11 s) before it counts as deaf
+M.STANDBY_AFTER_MS, M.STANDBY_AGAIN_MS, M.LIVE_AGAIN_MS, M.BEHIND_DEAF_MS = 2000, 10000, 1000, 30000
 M.MIC_RETRY_MS, M.MIC_RETRY_MAX_MS = 2000, 30000
 
 --- The hands-free listener on `wstt record`: `on_text(utterance, id, quiet)` gets the words said since the last quiet each
@@ -1241,8 +1244,10 @@ function M.listen_stream(on_text, on_done, on_kws)
     _G.__zulip_stream = nil
     if adopted and not (adopted.pid and vim.uv.kill(adopted.pid, 0) == 0) then adopted = nil end
     local tr = adopted and stream.adopt(adopted.tracker, vim.uv.now(), adopted.core_path == require("zulip.core").loaded_path, adopted.take) or stream.tracker(vim.uv.now())
+    local listener
     local function feed(tag, text, a)
         for _, u in ipairs(stream.step(tr, tag, text, a, vim.uv.now())) do
+            if listener.hit and u.id >= listener.hit.id and u.text ~= "" then listener.hit = nil end
             if u.old then require("zulip.handsfree").revised(u.id, u.old, u.text) else on_text(u.text, u.id, u.quiet) end
         end
     end
@@ -1250,14 +1255,28 @@ function M.listen_stream(on_text, on_done, on_kws)
     -- 🧑 2026-12-21 "cutting me off again" (log 16:19:52): a restarted stream numbered its utterances from 1 again while the core had seen up to 30, so the core took
     -- every new utterance for one already finished and dropped it (the reply opened by the start word stayed empty and timed out): ids go on after the last one seen
     if not adopted then stream.step(tr, "seed", "", require("zulip.handsfree").next_utt(), vim.uv.now()) end
-    local listener = { tracker = tr, started_ms = vim.uv.now(), timer = vim.uv.new_timer() }
+    listener = { tracker = tr, started_ms = vim.uv.now(), timer = vim.uv.new_timer() }
     -- 🧑 2026-12-04 "voice control is dead, not one partial for 64 s": a stream that gives no output at all (not even its silence statistics) for STREAM_DEAD_MS
     -- is logged and restarted once.
     listener.last_output_ms = vim.uv.now()
+    -- 🧑 2026-12-26 "run the large model only for. Input and command mode": wstt runs its large model while the core needs words, and is told again as long as its last `mode:` line differs
+    local function follow()
+        local r, now, hf = listener.recorder, vim.uv.now(), require("zulip.handsfree")
+        if not (r and r.say and r.mode) then return end
+        local want = hf.wants_text() and "live" or "standby"
+        if want == "live" then listener.idle_ms = nil else listener.idle_ms = listener.idle_ms or now end
+        if want == r.mode or (want == "standby" and now - listener.idle_ms < M.STANDBY_AFTER_MS) then return end
+        local asked = listener.asked
+        if asked and asked.want == want and now - asked.ms < (want == "live" and M.LIVE_AGAIN_MS or M.STANDBY_AGAIN_MS) and asked.kws_s == r.kws_s then return end
+        listener.asked = { want = want, ms = now, kws_s = r.kws_s }
+        listener.asked.n = asked and asked.want == want and asked.n + 1 or 1
+        if listener.asked.n > 1 and (listener.asked.n < 4 or listener.asked.n % 20 == 0) then log("stream: wstt is still %s, told %s again (%d)", r.mode, want, listener.asked.n) end
+        r:say(want == "live" and "live" or ("standby %.3f"):format(r.kws_s))
+    end
     local function tick()
         local silent = vim.uv.now() - listener.last_output_ms
         -- a keyword heard and no partial after it within KWS_DEAF_MS: the stream hears but delivers no transcript (a takeover that lost it), so it counts as dead too
-        local deaf = listener.kws_ms and vim.uv.now() - listener.kws_ms > M.KWS_DEAF_MS
+        local deaf = listener.kws_ms and vim.uv.now() - listener.kws_ms > (listener.recorder and listener.recorder.done_s and M.BEHIND_DEAF_MS or M.KWS_DEAF_MS)
         if not listener.stopped and not listener.restarting and (silent > M.STREAM_DEAD_MS or deaf) then
             -- 🧑 2026-12-04 "wstt stops working after a while ... I just quit it, and now it works" (three times): restarting only
             -- `wstt record` looped (the mic opened and closed every 10 s); a deaf stream always restarts the daemon too
@@ -1267,7 +1286,7 @@ function M.listen_stream(on_text, on_done, on_kws)
             listener.recorder:kill(15)
             return
         end
-        if not listener.stopped then feed("tick", "") end
+        if not listener.stopped then feed("tick", ""); follow() end
     end
     -- A reply that ended (sent or discarded) ends the utterance: what the take says next, the rest of the same breath ("tomato,
     -- potato, switch next"), is a new utterance, not part of one `handsfree` has finished with.
@@ -1292,9 +1311,20 @@ function M.listen_stream(on_text, on_done, on_kws)
         end,
         on_kws = config.voice.kws ~= false and on_kws and function(word, seconds)
             listener.kws_ms = listener.kws_ms or vim.uv.now()
-            on_kws(word, tr, seconds)
+            local asleep = listener.recorder and listener.recorder.mode == "standby"
+            local id = asleep and stream.id(tr) or nil
+            if on_kws(word, tr, seconds, id) then listener.hit = { id = id, seconds = seconds or 0 } end
         end or nil,
         on_partial = partial,
+        on_done = function(seconds)
+            local hf = require("zulip.handsfree")
+            if not hf.tells_progress() then return end
+            if seconds >= listener.recorder.kws_s then listener.kws_ms = nil end
+            feed("caught_up", "")   -- words that came as a committed segment only
+            local hit = listener.hit
+            if hit and seconds >= hit.seconds + 0.5 then listener.hit = nil hf.no_words(hit.id) end   -- its speech is transcribed and gave no words
+            hf.transcribed(seconds)
+        end,
         on_segment = function(index, text, seconds)
             feed("commit", text, index)
             if config.voice.kws ~= false then require("zulip.handsfree").segment(text, seconds) end   -- the core cuts the reply at the end word by these times
@@ -1340,7 +1370,7 @@ function M.listen_stream(on_text, on_done, on_kws)
         for k, v in pairs(handlers) do adopted.recorder.handlers[k] = v end
         listener.recorder = adopted.recorder
     else
-        listener.recorder = stream.start(config.voice.stream_language or M.language(), handlers)
+        listener.recorder = stream.start(config.voice.stream_language or M.language(), handlers, on_kws and require("zulip.handsfree").standby_words())
         listener.recorder.handlers = handlers
     end
     on_done()
@@ -1400,7 +1430,7 @@ function M.detach_listener()
     end
     local noop = function() end
     local h = l.recorder.handlers
-    h.on_partial, h.on_kws, h.on_ready, h.on_output, h.on_segment, h.on_clip_end, h.on_join = noop, noop, noop, noop, noop, noop, noop
+    h.on_partial, h.on_kws, h.on_ready, h.on_output, h.on_segment, h.on_clip_end, h.on_join, h.on_done = noop, noop, noop, noop, noop, noop, noop, noop
     h.on_exit = function() _G.__zulip_stream = nil end
     _G.__zulip_stream = { recorder = l.recorder, tracker = l.tracker, take = { text = l.take_text or "", id = require("zulip.stream").id(l.tracker) }, pid = l.recorder.pid, core_path = require("zulip.core").loaded_path }
     log("stream: left running for the reload (pid %d)", l.recorder.pid)

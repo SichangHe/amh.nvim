@@ -49,6 +49,9 @@ return {
         stream = true,
         --- Act on the keywords `wstt record` spots on the microphone (`kws: WORD` lines) at once, before their transcript arrives.
         kws = true,
+        --- 🧑 2026-12-26 "run the large model only for. Input and command mode": outside a mode only the keyword spotter listens (`wstt record --standby`, only when its `help` names it,
+        --- `kws` is on and the spotter knows your start and command word). `false`: the large model always runs, as before.
+        standby = true,
         --- Hear the parts of a dictation cut at pauses again as one, for fewer full stops inside sentences (`wstt record --join`, only when its `help` names it).
         --- Off: a recognizer busy with that cannot be stopped, so the last words of a reply can wait seconds for it.
         join = false,

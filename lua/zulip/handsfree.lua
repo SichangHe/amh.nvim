@@ -17,7 +17,7 @@ local M = {
 }
 
 local lib, h
-local TAG = { config = 0, topics = 1, voice_on = 2, dictating = 3, keyword = 4, onset = 5, partial = 6, final = 7, failed = 8, chunk_started = 9, chunk_ended = 10, message = 11, thread = 12, log_done = 19, cue = 20, announce = 22, loading = 27, conn = 28, queue_end = 29, tap = 13, timer = 14, sound_done = 15, urgent = 16, segment = 17, threads = 18, deleted = 26, here = 30 }
+local TAG = { config = 0, topics = 1, voice_on = 2, dictating = 3, keyword = 4, onset = 5, partial = 6, final = 7, failed = 8, chunk_started = 9, chunk_ended = 10, message = 11, thread = 12, log_done = 19, cue = 20, announce = 22, loading = 27, conn = 28, queue_end = 29, tap = 13, timer = 14, sound_done = 15, urgent = 16, segment = 17, threads = 18, deleted = 26, here = 30, transcribed = 35 }
 local KW = { ATTENTION = 0, POTATO = 1, TORNADO = 2, TOMATO = 3 }
 local STATE = { session = 1, command = 2, suspended = 4, choice = 8, held = 16, sound = 32 }
 local EARCON = { ready = "ready", command = "command", done = "done", cancel = "cancel", empty = "empty", tick = "tick", pulse_input = "pulseInput", pulse_command = "pulseCommand", error = "error", nothing = "nothing",
@@ -515,12 +515,44 @@ function M.conn(s) if owns_sounds() then M.step(TAG.conn, "", s) end end
 --- The reading ran out by itself (not a stop, pause or switch): the core plays its end tone.
 function M.queue_end() if owns_sounds() then M.step(TAG.queue_end) end end
 
+--- The words that wake the recognizer from standby (`voice.standby`), for `wstt record --standby`; nil when it must always run: turned off, a core that cannot tell when words are
+--- needed, or a start or command word the spotter does not know (only its transcript would ever show that word).
+function M.standby_words()
+    local v = config.voice
+    if v.standby == false or v.kws == false then return nil end
+    local ok, l = pcall(core.lib)
+    if not ok or not pcall(function() return l.vs_wants_text end) or not pcall(function() return l.vs_transcribed end) then return nil end
+    local start, command = (v.start_word or "attention"):upper(), (M.control_words()):upper()
+    if not (KW[start] and KW[command]) then return nil end
+    return start .. "," .. command
+end
+
+--- Whether words are needed now (the core's `wants_text`); while they are not, the keyword spotter alone may listen.
+function M.wants_text() return M.on == true and lib ~= nil and lib.vs_wants_text(h, core.now()) == 1 end
+
 --- An on-device keyword; `seconds` is the audio clock of the word (`kws: WORD t=SECONDS`).
-function M.kws(word, _, seconds)
+--- `utt`: the recognizer slept, so no text told of the speech that holds the word: the utterance its text will have, which the core hears of first (it binds the word to it, and undoes
+--- a false hit by its transcript). Returns whether the core was told of `utt`.
+function M.kws(word, _, seconds, utt)
     if not M.on or voice.session then return end
+    local heard = utt ~= nil and utt > seen_utt and not M.wants_text()
+    if heard then
+        push_threads()
+        seen_utt = utt
+        M.step(TAG.onset, "", utt)
+    end
     voice.log("voice control: on-device keyword %s", word)
     M.step(TAG.keyword, "", KW[word] or 3, (seconds or 0) * 1000)
+    return heard
 end
+
+--- Everything said before `seconds` of the audio clock is transcribed, and its words were reported before this.
+function M.transcribed(seconds) if M.on then M.step(TAG.transcribed, "", seconds * 1000) end end
+--- Whether the core library knows that event (and `caught_up` of its utterance tracker).
+function M.tells_progress() return pcall(function() return core.lib().vs_transcribed end) end
+
+--- No words came for utterance `id`, which a keyword opened: its transcript is empty (the core waited for it as speech going on, up to 30 s).
+function M.no_words(id) if M.on then M.step(TAG.final, "", id, 0, 0, 0) end end
 
 --- wstt ended a clip (a committed segment): the speech of utterance `id` is over, its transcript is still to come, and it must not hold reading meanwhile (core `ClipEnd`, tag 23).
 function M.clip_end(id)

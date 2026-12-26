@@ -243,6 +243,8 @@ function M.lib()
             uint32_t vs_owns_sounds(void);
             uint32_t vs_mic_events(void);
             uint32_t vs_replaces(void);
+            uint32_t vs_wants_text(uint32_t h, double now);
+            uint32_t vs_transcribed(void);
         ]])
     end
     local path = vim.env.ZULIP_VOICE_CORE_LIB or current_path()   -- tests and development: a library built from a checkout

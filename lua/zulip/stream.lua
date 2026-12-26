@@ -11,6 +11,11 @@
 --- the word; older wstt never prints it, and everything then works from the partials alone.
 --- With `--join` (a wstt whose `help` names it) `join: FIRST LAST TEXT`, while the human talks on: the committed segments FIRST to LAST (`seg:`) heard again as one recording,
 --- without the full stop the recognizer puts at each pause. The partials keep the old text.
+--- With `--standby WORDS` (a wstt whose `help` names it) only the keyword spotter runs until it hears one of WORDS or stdin says `live`; then the text comes as ever, from about
+--- 2 s before the word, until stdin says `standby S` (S: the audio second of the last keyword handled here; wstt stays live when it spotted another of WORDS after that).
+--- `mode: live T` / `mode: standby T` answers each of them. In standby the last partial is repeated every 5 s as a sign of life; `speech: start T` / `speech: end T` are not used yet.
+--- `done: T`: everything said before audio second T is transcribed and printed (or had no words); the core waits for it instead of guessing from the text whether a reply is complete.
+--- `lost: T1 T2`: the model failed twice on the speech between those seconds, its words never come: the human is told.
 local config = require("zulip.config")
 local core = require("zulip.core")
 local ffi = require("ffi")
@@ -18,7 +23,7 @@ local M = {}
 
 --- The tracker of the take lives in the voice core (`core/src/stream.rs`: which words are new speech, where an utterance ends); a tracker here is its handle.
 --- Tags of `st_step`: partial (text: the whole take), commit (a segment the recognizer will no longer change), tick, done (the reply of utterance `a` ended), seed (a take already running).
-local TAG = { partial = 0, commit = 1, tick = 2, done = 3, seed = 4 }
+local TAG = { partial = 0, commit = 1, tick = 2, done = 3, seed = 4, caught_up = 5 }
 
 function M.tracker(now_ms) return core.lib().st_new(now_ms) end
 
@@ -81,6 +86,22 @@ function M.parser()
                 local word, seconds = buf:match("^kws: (%S+) t=([%d.]+)$")
                 local index, start, text = buf:match("^seg: (%d+) ([%d.]+) ?(.*)$")
                 local first, last, joined = buf:match("^join: (%d+) (%d+) (.*)$")
+                local now_in, since = buf:match("^mode: (%a+) ?([%d.]*)")
+                if now_in then
+                    items[#items + 1] = { kind = "mode", mode = now_in, seconds = tonumber(since) }
+                    goto continue
+                end
+                if buf:match("^speech: ") then goto continue end
+                local done = tonumber(buf:match("^done: ([%d.]+)$"))
+                local lost_from, lost_to = buf:match("^lost: ([%d.]+) ([%d.]+)$")
+                if lost_from then
+                    items[#items + 1] = { kind = "lost", seconds = tonumber(lost_to) - tonumber(lost_from) }
+                    goto continue
+                end
+                if done then
+                    items[#items + 1] = { kind = "done", seconds = done }
+                    goto continue
+                end
                 if first then
                     items[#items + 1] = { kind = "join", first = tonumber(first), last = tonumber(last), text = joined }
                     goto continue
@@ -106,35 +127,40 @@ function M.enabled()
     return config.voice.stream ~= false and #config.voice.via == 0 and program ~= nil and vim.fs.basename(program) == "wstt"
 end
 
-local can_join, asked = {}, {}   -- program -> whether its `help` names `--join` (an older wstt ends at an option it does not know)
---- Asks once per program and waits at most 0.3 s: a take that starts before the answer goes without `--join`.
-function M.probe_join()
+local helps = {}   -- program and the time of its file -> what its `help` says (an older wstt ends at an option it does not know; an update while Neovim runs is asked again)
+--- Whether the `help` of `voice.local_stt` names `option`. Asks once per version and waits at most 1 s: a take that starts before the answer goes without.
+function M.can(option)
     local cmd = config.voice.local_stt
-    local key = table.concat(cmd, " ")
-    if asked[key] then return can_join[key] == true end
-    asked[key] = true
-    pcall(vim.system, vim.list_extend(vim.deepcopy(cmd), { "help" }), { text = true, timeout = 5000 }, function(r)
-        can_join[key] = ((r.stdout or "") .. (r.stderr or "")):find("--join", 1, true) ~= nil
-    end)
-    vim.wait(300, function() return can_join[key] ~= nil end, 5)
-    return can_join[key] == true
+    local path = vim.uv.fs_realpath(vim.fn.exepath(cmd[1] or "")) or ""
+    local stat = vim.uv.fs_stat(path)
+    local key = table.concat(cmd, " ") .. "\0" .. path .. "\0" .. (stat and (stat.mtime.sec .. "." .. stat.mtime.nsec .. "." .. stat.size) or "")
+    if helps[key] == nil then
+        helps[key] = false
+        pcall(vim.system, vim.list_extend(vim.deepcopy(cmd), { "help" }), { text = true, timeout = 5000 }, function(r) helps[key] = (r.stdout or "") .. (r.stderr or "") end)
+        vim.wait(1000, function() return helps[key] ~= false end, 5)
+    end
+    return helps[key] ~= false and helps[key]:find(option, 1, true) ~= nil
 end
 
 --- Start `record`; `on_partial(text)` gets each partial, `on_exit(result)` the end (`result.stdout` is the final text).
 --- The returned object takes `write("q")` (SIGINT: finish and print the final text) and `kill(signal)` like the recorder of
---- the ffmpeg path, so the callers stop it the same way.
-function M.start(language, handlers)
+--- the ffmpeg path, so the callers stop it the same way. `standby`: the words that wake the large model (nil: it always runs); `mode` of the object is then what wstt said last,
+--- `kws_s` the audio second of the newest keyword, and `say(line)` writes to its stdin.
+function M.start(language, handlers, standby)
     local cmd = vim.list_extend(vim.deepcopy(config.voice.local_stt), { "record", "--no-clipboard" })
     if language then
         vim.list_extend(cmd, { "--language", language })
     end
-    if config.voice.join and M.probe_join() then cmd[#cmd + 1] = "--join" end
+    if standby and M.can("--standby") and M.can("done:") then vim.list_extend(cmd, { "--standby", standby }) else standby = nil end
+    if config.voice.join and M.can("--join") then cmd[#cmd + 1] = "--join" end
     local said = {}   -- the text of each committed segment
     local log = require("zulip.voice").log
     log("stream: starting %s", table.concat(cmd, " "))
     local started, parse = vim.uv.now(), M.parser()
+    local rec = { kws_s = 0 }
     local proc = require("zulip.voice").spawn(cmd, {
         text = true,
+        stdin = standby and true or nil,
         stderr = function(_, data)
             if not data then
                 return
@@ -155,7 +181,17 @@ function M.start(language, handlers)
                         if handlers.on_segment then handlers.on_segment(item.index, item.text, item.seconds) end
                         -- wstt committed a segment: its speech is over (the transcript of the take keeps coming); the core's `ClipEnd` (tag 23) stops it holding reading
                         if handlers.on_clip_end then handlers.on_clip_end(item.index) end
+                    elseif item.kind == "mode" then
+                        if rec.mode ~= item.mode then log("stream: %s from %.2f s of the take", item.mode == "standby" and "standby, only the keyword spotter runs" or "the large model runs", item.seconds or 0) end
+                        rec.mode = item.mode
+                    elseif item.kind == "lost" then
+                        log("stream: %.1f s of speech could not be transcribed", item.seconds)
+                        vim.notify(("zulip voice: %.0f s of what you said could not be transcribed: please say it again"):format(math.max(1, item.seconds)), vim.log.levels.ERROR)
+                    elseif item.kind == "done" then
+                        rec.done_s = item.seconds
+                        if handlers.on_done then handlers.on_done(item.seconds) end
                     elseif item.kind == "kws" then
+                        rec.kws_s = item.seconds
                         log("stream: keyword %s at %.2f s of the take", item.word, item.seconds)
                         if handlers.on_kws then
                             handlers.on_kws(item.word, item.seconds)
@@ -173,7 +209,7 @@ function M.start(language, handlers)
         log("stream: exited %d; final text %q; stderr tail %q", result.code, vim.trim(result.stdout or ""), (result.stderr or ""):sub(-200))
         handlers.on_exit(result)
     end)
-    return {
+    for k, v in pairs({
         proc = proc,
         handlers = handlers,   -- read at call time: a reload hands the running process to the new modules by replacing these
         pid = proc.pid,
@@ -185,7 +221,9 @@ function M.start(language, handlers)
         kill = function(self, signal)
             self.proc:kill(signal)
         end,
-    }
+        say = standby and function(self, line) pcall(self.proc.write, self.proc, line .. "\n") end or nil,
+    }) do rec[k] = v end
+    return rec
 end
 
 return M
