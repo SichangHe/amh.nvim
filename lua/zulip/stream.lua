@@ -183,9 +183,11 @@ function M.start(language, handlers, standby)
     local tells_speech = M.can("--audio-to")
     local said = {}   -- the text of each committed segment
     local function log(...) require("zulip.voice").log(...) end   -- looked up each time: this reader outlives a reload, and the lines belong in the log of the code running then
-    log("stream: starting %s", table.concat(cmd, " "))
     local started, parse = vim.uv.now(), M.parser()
-    local rec = { kws_s = 0 }
+    -- what wstt hears, for the rolling recording (`recent.lua`); without a reader wstt writes nothing
+    local rec = { kws_s = 0, audio = M.can("--audio-to") and require("zulip.recent").pipe() or nil }
+    if rec.audio then vim.list_extend(cmd, { "--audio-to", rec.audio }) end
+    log("stream: starting %s", table.concat(cmd, " "))
     local proc = require("zulip.voice").spawn(cmd, {
         text = true,
         stdin = standby and true or nil,
@@ -238,6 +240,7 @@ function M.start(language, handlers, standby)
             end)
         end,
     }, function(result)
+        if rec.audio then os.remove(rec.audio) end
         log("stream: exited %d; final text %q; stderr tail %q", result.code, vim.trim(result.stdout or ""), (result.stderr or ""):sub(-200))
         handlers.on_exit(result)
     end)

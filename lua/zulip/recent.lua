@@ -90,9 +90,26 @@ local function collect(r)
     end
 end
 
---- The recording command: `voice.recent_input` (ffmpeg input arguments, e.g. for tests) or the microphone of `voice.device` through avfoundation.
-function M.cmd(prefix, list)
-    local input = config.voice.recent_input
+--- A new named pipe for `wstt record --audio-to` (16 kHz mono, 16 bits), or nil. In Neovim's own temporary directory, which goes with it.
+function M.pipe()
+    if vim.fn.has("win32") == 1 then return nil end
+    local path = vim.fn.tempname() .. ".pcm"
+    local ok, r = pcall(function() return vim.system({ "mkfifo", "-m", "600", path }):wait(1000) end)
+    return ok and r.code == 0 and path or nil
+end
+
+--- The pipe of the wstt that has the microphone now (voice control, else dictation); nil: an older wstt, or none.
+function M.source()
+    if config.voice.recent_input then return nil end
+    local voice = require("zulip.voice")
+    local rec = voice.listener and voice.listener.recorder or voice.session and voice.session.recorder
+    return rec and rec.audio or nil
+end
+
+--- The recording command: `voice.recent_input` (ffmpeg input arguments, e.g. for tests), else what wstt hears (`source`), else the microphone of `voice.device` through avfoundation.
+--- 2026-12-26: avfoundation in ffmpeg 8 keeps one buffer and drops it when the next one comes; at 96 kHz more than half of the sound was missing from every file. wstt drops nothing.
+function M.cmd(prefix, list, source)
+    local input = config.voice.recent_input or source and { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", source }
     if not input then
         local device = require("zulip.voice").auto_device or (config.voice.device ~= "auto" and config.voice.device) or "default"
         local mac = vim.uv.os_uname().sysname == "Darwin"
@@ -108,8 +125,8 @@ local function start()
     pcall(require("zulip.guard").reap_recent, M.dir())   -- recorders and segments of Neovims that died: at every start, not once per Neovim (🧑 2026-12-19: 3.8 GB were left)
     local t0 = now_ms()
     local prefix = "run" .. t0
-    local r = { t0 = t0, list = vim.fs.joinpath(M.dir(), prefix .. ".csv"), seen = 0 }
-    local ok, proc = pcall(vim.system, require("zulip.guard").wrap(M.cmd(vim.fs.joinpath(M.dir(), prefix), r.list)), { stdin = false, text = true }, vim.schedule_wrap(function(result)
+    local r = { t0 = t0, source = M.source(), list = vim.fs.joinpath(M.dir(), prefix .. ".csv"), seen = 0 }
+    local ok, proc = pcall(vim.system, require("zulip.guard").wrap(M.cmd(vim.fs.joinpath(M.dir(), prefix), r.list, r.source)), { stdin = false, text = true }, vim.schedule_wrap(function(result)
         collect(r)
         os.remove(r.list)
         for _, f in ipairs(vim.fn.glob(vim.fs.joinpath(M.dir(), prefix .. "-*.m4a"), false, true)) do os.remove(f) end   -- an unfinished piece
@@ -121,7 +138,7 @@ local function start()
     end))
     if not ok then return log("recent: cannot start ffmpeg: %s", tostring(proc)) end
     job, run = proc, r
-    log("recent: recording segments of %d s", M.SEGMENT_S)
+    log("recent: recording segments of %d s from %s", M.SEGMENT_S, r.source and "wstt" or "the microphone")
 end
 
 --- Whether the microphone is open here: voice control or dictation.
@@ -136,8 +153,10 @@ function M.tick()
     if run then collect(run) end
     if want and not job then
         start()
-    elseif not want and job then
+    elseif job and (not want or run.source ~= M.source()) then   -- or another wstt has the microphone now: a new recording from that one
         job:kill(2)   -- SIGINT: ffmpeg closes the current segment, which is kept
+        run.asked = (run.asked or 0) + 1
+        if run.source and run.asked > 3 then job:kill(9) end   -- still waiting for a wstt that never opened its end: nothing is recorded yet
     end
     if config.voice.recent ~= true and not job then
         if #segs > 0 then M.clear() end
