@@ -112,12 +112,14 @@ function M.footer_ranges(lines)
     return ranges
 end
 
---- A bundle in `bundles` with the chunk `idx` of message `message_id`, or `nil`.
-function M.bundle_for(message_id, idx)
-    return vim.iter(M.bundles[message_id] or {}):find(function(bundle)
-        return idx >= bundle.firstIdx and idx < bundle.firstIdx + #bundle.texts
+--- The newest bundle in `bundles` with the chunk `idx` of message `message_id`, or `nil`; with `text`, one that says it (an edit makes the older one stale, as on the web).
+function M.bundle_for(message_id, idx, text)
+    return vim.iter(vim.list_slice(M.bundles[message_id] or {})):rev():find(function(bundle)
+        return idx >= bundle.firstIdx and idx < bundle.firstIdx + #bundle.texts and (not text or bundle.texts[idx - bundle.firstIdx + 1] == text)
     end)
 end
+
+M.on_prepared = nil   -- `f(message_id)`: called after the service's own (prepared) bundle for a message arrived (`player.lua`)
 
 local function handle(message)
     if message.stream_id ~= M.relay_id or message.sender_id == api.account.user_id then
@@ -146,8 +148,10 @@ local function handle(message)
                 M.bundles[key] = nil
             end
         end
+        if M.on_prepared then M.on_prepared(body.messageId) end
     end
 end
+M.handle = handle   -- tests
 
 --- Find the voice channel and listen on its event queue, then run `then_do`; errors go to `on_done`.
 --- Bundles rendered while not listening are read back after each registration.

@@ -471,7 +471,7 @@ local function source_of(item, idx)
     local function fits(b)
         return type(b) == "table" and idx >= b.firstIdx and idx < b.firstIdx + #b.texts and b.texts[idx - b.firstIdx + 1] == item.chunks[idx + 1]
     end
-    local svc = voice.bundle_for(item.message.id, idx)
+    local svc = voice.bundle_for(item.message.id, idx, item.chunks[idx + 1])
     local loc = vim.iter(item.local_bundles):find(fits)
     if not loc then   -- made ahead by the core's Warm (its texts must still be the chunks)
         local warmed = voice.warmed[item.message.id]
@@ -632,6 +632,19 @@ local function load(run, gen)
     get_bundle(item, run.idx, function(err, bundle)
         report(err and "could not get speech for the message: " .. tostring(err), bundle)
     end, true)
+    -- web log 2026-12-26 23:28: the service's own audio was ready 4 s after the wait began, but only the page's own request, delayed by the network, ended the
+    -- wait (24 s). It ends the wait here too.
+    local idx = run.idx
+    voice.on_prepared = not done and function(message_id)
+        if done or message_id ~= item.message.id then return end
+        local src, bundle = source_of(item, idx)
+        if src ~= 0 then return end
+        voice.on_prepared = nil
+        log("player: chunk %d: prepared speech arrived first", idx)
+        voice.fetch(bundle, function(err)
+            if not err and not done then report(nil, bundle) end
+        end)
+    end or nil
 end
 
 --- While a chunk plays, what follows is made ready, as the web does: the chunks the core picks (`pace_ahead`) are asked for, and the bundles the core picks
