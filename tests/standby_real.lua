@@ -1,5 +1,6 @@
--- What a real `wstt record --standby` wrote on a slow Mac (made voices; 2026-12-26), with its times: `nvim --headless -u NONE -l tests/standby_real.lua`. The `done:` lines are added by hand, that
--- wstt had none. The first text comes 5 to 11 s -- after the start word, once only after the end word: the reply still goes, whole, without what was said before the start word, and once. `VOICE=daniel` or `samantha`: only that one.
+-- What a real `wstt record --standby` wrote on a slow Mac (made voices; 2026-12-26), with its times: `nvim --headless -u NONE -l tests/standby_real.lua`. The first text
+-- comes 5 to 11 s after the start word, once only after the end word: the reply still goes, whole, without what was said before the start word, and once.
+-- `VOICE=daniel` or `samantha`: only that one.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local config = require("zulip.config")
@@ -41,16 +42,56 @@ local function wait(ms, f) return vim.wait(ms, f or function() return false end,
 local function open() return hf.reply ~= nil end
 
 local C, T = "\r\27[2K", "So that was the bridge. Attention! Please move the blue chair next to the window. Tomato."
-local takes = { samantha = {
-    { 0.08, "streaming input\n" }, { 0.96, "\nmode: standby 0.000\n" }, { 5.64, "\nspeech: start 4.096\n" }, { 6.24, C }, { 11.26, C }, { 11.58, "\nspeech: end 8.960\n" },
-    { 12.85, "\nspeech: start 9.984\n" }, { 15.72, "\nkws: ATTENTION t=12.288\n" }, { 15.72, "\nmode: live 9.538\n\ndone: 9.538\n" }, { 16.37, C }, { 21.58, C .. "\ndone: 11.500\n" }, { 21.61, "\nkws: TOMATO t=16.640\n" },
-    { 21.68, "\nmode: standby 16.640\n" }, { 24.83, "\nspeech: start 19.200\n" }, { 26.8, "\nseg: 0 9.538 " .. T .. "\n\ndone: 17.000\n" }, { 30.76, "\nspeech: end 24.064\n" }, { 31.9, C .. T }, { 37.14, C .. T },
-}, daniel = {
-    { 0.21, "streaming input\n" }, { 0.93, "\nmode: standby 0.000\n" }, { 5.76, "\nspeech: start 4.096\n" }, { 6.04, C }, { 11.27, C }, { 11.63, "\nspeech: end 8.960\n" },
-    { 12.84, "\nspeech: start 9.984\n" }, { 15.56, "\nkws: ATTENTION t=12.288\n" }, { 15.56, "\nmode: live 9.538\n\ndone: 9.538\n" }, { 16.56, C }, { 20.65, C .. "So that was the bridge. Attention, please.\ndone: 13.100\n" },
-    { 22.29, "\nkws: TOMATO t=16.896\n" }, { 22.3, "\nmode: standby 16.896\n" }, { 24.33, "\nseg: 0 9.538 " .. T .. "\n\ndone: 17.000\n" }, { 25.41, "\nspeech: start 19.456\n" }, { 29.59, C .. T },
-    { 31.17, "\nspeech: end 24.320\n" }, { 34.72, C .. T },
-} }
+local takes = {
+    samantha = {
+        { 0.13, "streaming input\n" },
+        { 0.71, "\nmode: standby 0.000\n" },
+        { 0.97, "\ndone: 0.000\n" },
+        { 5.81, C },
+        { 6.16, "\nspeech: start 4.352\n" },
+        { 10.85, C },
+        { 12.07, "\nspeech: end 9.216\n" },
+        { 13.28, "\nspeech: start 10.240\n" },
+        { 15.86, C },
+        { 15.87, "\nkws: ATTENTION t=12.288\n\nmode: live 9.338\n\ndone: 9.338\n" },
+        { 20.86, C },
+        { 21.88, "\nkws: TOMATO t=16.640\n" },
+        { 21.9, "\nmode: standby 16.640\n" },
+        { 21.91, "\ndone: 9.338\n" },
+        { 22.61, "\nspeech: end 17.152\n" },
+        { 25.6, "\nspeech: start 19.456\n" },
+        { 25.93, C },
+        { 28.75, "\nseg: 0 9.338 " .. T .. "\n\ndone: 16.640\n" },
+        { 31.83, "\nspeech: end 24.320\n" },
+        { 33.96, C .. T },
+    },
+    daniel = {
+        { 0.12, "streaming input\n" },
+        { 0.79, "\nmode: standby 0.000\n" },
+        { 1.06, "\ndone: 0.000\n" },
+        { 5.94, C },
+        { 5.95, "\nspeech: start 4.352\n" },
+        { 11.21, C },
+        { 11.79, "\nspeech: end 9.216\n" },
+        { 13.05, "\nspeech: start 10.240\n" },
+        { 15.48, "\nkws: ATTENTION t=12.288\n" },
+        { 15.48, "\nmode: live 9.338\n\ndone: 9.338\n" },
+        { 16.4, C },
+        { 21.05, C .. "So that was the bridge. Attention, please." },
+        { 21.06, "\ndone: 12.544\n" },
+        { 21.62, "\nkws: TOMATO t=16.896\n" },
+        { 21.62, "\nmode: standby 16.896\n\ndone: 12.544\n" },
+        { 22.27, "\nspeech: end 17.408\n" },
+        { 23.35, C .. T },
+        { 23.35, "\ndone: 16.640\n" },
+        { 23.35, "\nseg: 0 9.338 " .. T .. "\n" },
+        { 23.35, "\ndone: 16.896\n" },
+        { 25.03, "\nspeech: start 19.712\n" },
+        { 28.54, C .. T },
+        { 31.04, "\nspeech: end 24.576\n" },
+        { 33.79, C .. T },
+    },
+}
 conv.open(A)
 for _, name in ipairs(vim.env.VOICE and { vim.env.VOICE } or { "samantha", "daniel" }) do
     sent = {}
