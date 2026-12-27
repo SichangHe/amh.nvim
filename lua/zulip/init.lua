@@ -115,15 +115,17 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("ZulipVoiceDevice", function(command)
         voice.choose_device(command.args)
     end, { nargs = "?" })
-    vim.api.nvim_create_user_command("ZulipAutoplay", function()
-        config.voice.autoplay = not config.voice.autoplay
+    vim.api.nvim_create_user_command("ZulipAutoplay", function(command)   -- `on`, `off`, or nothing: the other way
+        local on = not config.voice.autoplay
+        if command.args == "on" or command.args == "off" then on = command.args == "on" end
+        config.voice.autoplay = on
         require("zulip.handsfree").push_config()
-        voice.log("autoplay %s (command or key)", config.voice.autoplay and "on" or "off")
+        voice.log("autoplay %s (voice, command or key)", config.voice.autoplay and "on" or "off")
         if require("zulip.handsfree").on then require("zulip.handsfree").cue(config.voice.autoplay and "autoplay_on" or "autoplay_off") end
         require("zulip.local_tts").warm()
         require("zulip.state").save()
         player.paint()
-    end, {})
+    end, { nargs = "?", complete = function() return { "on", "off" } end })
     if config.keys.toggle then
         vim.keymap.set("n", config.keys.toggle, toggle, { desc = "Zulip: show or hide conversations" })
     end

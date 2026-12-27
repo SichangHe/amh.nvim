@@ -314,6 +314,7 @@ function act.flush()
     voice.log("voice core: flush (the stream delivers the transcript by itself)")
 end
 function act.upload_log() voice.send_log() end
+function act.autoplay(a) vim.cmd("ZulipAutoplay " .. (a.text == "1" and "on" or "off")) end   -- 🧑 2026-12-27 "What's the command to toggle autoplay? In voice control."
 function act.notify(a)
     if a.prompt.key == "ignored" then return voice.log("voice control: ignored %q (no start word)", a.prompt.args[1]) end
     if a.prompt.key == "unrecognized" then return vim.notify(("zulip voice: heard %q, not a command. Say help for commands."):format(a.prompt.args[1])) end
