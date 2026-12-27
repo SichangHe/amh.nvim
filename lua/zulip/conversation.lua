@@ -323,6 +323,24 @@ function M.quote(lines)
     return quoted
 end
 
+M.switched = {}   -- conversation key -> opened by a real switch, and what plays there is not decided yet
+M.HELD_TRIES, M.HELD_WAIT_MS = 25, 200
+--- With autoplay off a switch in voice control says that new messages wait, or that nothing is new (the core's rule). 🧑 2026-12-27 "After switching to an agent, it just was silent."
+--- A spoken "switch to" is still open as a command when the thread opens: asked again until it is over. Not after a live update, nor without voice control.
+function M.tell_held(conversation, n_unread, tries)
+    local hf = require("zulip.handsfree")
+    if not hf.on or config.voice.autoplay or not (M.current and M.current.key == conversation.key) then return end
+    local what = require("zulip.core").lib().app_after_switch(((voice.session or hf.reply) and 2 or 0) + (n_unread > 0 and 8 or 0))
+    if what < 4 then
+        if tries > 1 then vim.defer_fn(function() M.tell_held(conversation, n_unread, tries - 1) end, M.HELD_WAIT_MS) end
+        return
+    end
+    voice.log("conversation: switched to %s, autoplay off: %s", conversation.key, what == 4 and "new messages wait" or "nothing to play")
+    if hf.cue(what == 4 and "autoplay_held" or "nothing") then
+        vim.notify(what == 4 and "zulip: new messages; autoplay is off" or "zulip: nothing new to play here")
+    end
+end
+
 --- What to play after a switch to `conversation` (buffer `buf`), given its unread messages from others. The rule is the voice core's (`app.rs` `after_switch`,
 --- 🧑 2026-12-13): a reading of this thread cut off earlier goes on; else the unread play; else "nothing new". Runs once per open (`resume_on_load`),
 --- from the cached messages when the buffer was shown before, else when the first load arrives; later loads only add new unread (`player.autoplay`).
@@ -337,6 +355,9 @@ function M.decide_playback(buf, conversation, unread_others)
     M.resume_on_load[conversation.key] = nil
     local announced = M.announce[conversation.key]
     M.announce[conversation.key] = nil
+    local switched = M.switched[conversation.key]
+    M.switched[conversation.key] = nil
+    if switched and not config.voice.autoplay then return M.tell_held(conversation, #unread_others, M.HELD_TRIES) end
     local run = player.run
     local bits = (config.voice.autoplay and 1 or 0) + ((voice.session or hf.reply) and 2 or 0) + ((run and run.buf == buf) and 4 or 0) + (#unread_others > 0 and 8 or 0)
     local what = require("zulip.core").lib().app_after_switch(bits)
@@ -352,10 +373,6 @@ function M.decide_playback(buf, conversation, unread_others)
         voice.earcon("nothing")
         voice.log("conversation: switched to %s: nothing to play", conversation.key)
         vim.notify("zulip: nothing new to play here")
-    elseif what >= 4 then   -- autoplay is off: 🧑 2026-12-27 "After switching to an agent, it just was silent"
-        voice.log("conversation: switched to %s, autoplay off: %s", conversation.key, what == 4 and "new messages wait" or "nothing to play")
-        hf.cue(what == 4 and "autoplay_held" or "nothing")
-        vim.notify(what == 4 and "zulip: new messages; autoplay is off" or "zulip: nothing new to play here")
     end
 end
 
@@ -1174,6 +1191,7 @@ function M.open(conversation)
         end
     end
     M.announce[conversation.key] = not M.reopening and not (M.current and M.current.key == conversation.key)   -- only a real switch is announced, not a reload or a reopen of the thread shown
+    M.switched[conversation.key] = M.announce[conversation.key]
     M.resume_on_load[conversation.key] = true   -- 🧑 2026-12-01 "After switching. If autoplay is on, of course it should automatically play": every open, also one landing back on the same thread
     M.set_current(conversation)
     -- 🧑 URGENT "I presume I'm sending messages to the wrong agents too": the hands-free context was set only when a conversation's buffer was

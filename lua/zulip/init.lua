@@ -119,7 +119,7 @@ function M.setup(opts)
         config.voice.autoplay = not config.voice.autoplay
         require("zulip.handsfree").push_config()
         voice.log("autoplay %s (command or key)", config.voice.autoplay and "on" or "off")
-        require("zulip.handsfree").cue(config.voice.autoplay and "autoplay_on" or "autoplay_off")
+        if require("zulip.handsfree").on then require("zulip.handsfree").cue(config.voice.autoplay and "autoplay_on" or "autoplay_off") end
         require("zulip.local_tts").warm()
         require("zulip.state").save()
         player.paint()
