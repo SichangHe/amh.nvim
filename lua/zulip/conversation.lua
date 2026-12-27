@@ -352,6 +352,10 @@ function M.decide_playback(buf, conversation, unread_others)
         voice.earcon("nothing")
         voice.log("conversation: switched to %s: nothing to play", conversation.key)
         vim.notify("zulip: nothing new to play here")
+    elseif what >= 4 then   -- autoplay is off: 🧑 2026-12-27 "After switching to an agent, it just was silent"
+        voice.log("conversation: switched to %s, autoplay off: %s", conversation.key, what == 4 and "new messages wait" or "nothing to play")
+        hf.cue(what == 4 and "autoplay_held" or "nothing")
+        vim.notify(what == 4 and "zulip: new messages; autoplay is off" or "zulip: nothing new to play here")
     end
 end
 

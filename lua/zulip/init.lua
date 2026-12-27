@@ -118,6 +118,8 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("ZulipAutoplay", function()
         config.voice.autoplay = not config.voice.autoplay
         require("zulip.handsfree").push_config()
+        voice.log("autoplay %s (command or key)", config.voice.autoplay and "on" or "off")
+        require("zulip.handsfree").cue(config.voice.autoplay and "autoplay_on" or "autoplay_off")
         require("zulip.local_tts").warm()
         require("zulip.state").save()
         player.paint()
