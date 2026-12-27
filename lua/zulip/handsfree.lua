@@ -243,8 +243,16 @@ end
 function act.draft(a) local reply = follow_shown(); if reply then show(reply, a.text) end end
 -- speech whose transcription failed goes with the reply as audio: the recognizer here is a stream, which has no clips to fail
 function act.unheard(a) voice.log("voice core: could not be transcribed: %s", a.text) end
+--- Whether `text` is a reply that already went out, heard again though nobody said it again: it is never sent twice, and the human is told.
+local function replayed(text)
+    if not voice.replayed(text) then return false end
+    voice.log("voice control: NOT sent, this reply already went out and was not said again: %q", text)
+    vim.notify("zulip voice: not sent a second time: " .. text, vim.log.levels.WARN)
+    return true
+end
 --- Sends `text` to the thread the core names, which is not the one shown. 🧑 2026-12-19 "things get sent to the wrong thread": never to the one shown instead.
 local function send_to(name, text)
+    if replayed(text) then return end
     local listed = name:gsub("^urgent > ", "urgent · ")   -- as `push_threads` names it
     local row = rows_by_name[listed] or rows_seen[name] or rows_seen[listed]
     voice.log("voice control: reply for %s, not the conversation shown: %s: %q", name, row and "sent there" or "NOT sent, it is not in the list", text)
@@ -264,6 +272,7 @@ function act.send(a)
         open_reply(false)
         reply = M.reply
     end
+    if replayed(a.text) then return show(reply, "") end
     show(reply, a.text)
     if reply.buf and vim.api.nvim_buf_is_valid(reply.buf) then
         vim.api.nvim_buf_call(reply.buf, function() vim.cmd("silent write") end)

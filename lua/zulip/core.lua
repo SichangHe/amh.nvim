@@ -234,6 +234,7 @@ function M.lib()
             uint32_t st_busy(uint32_t h, double now);
             double st_quiet_ms(uint32_t h, double now);
             double st_id(uint32_t h);
+            uint32_t st_take(uint32_t h);
             uint32_t vs_new(void);
             uint32_t vs_step(uint32_t h, uint32_t tag, const uint8_t *p, uint32_t len, double a, double b, double c, double d, double now);
             const uint8_t *vs_out(void);

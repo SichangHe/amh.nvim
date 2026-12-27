@@ -778,22 +778,8 @@ end
 
 --- A live reload in the middle of the reading (`newer_core`: onto a newer voice core library file, as an update brings), or in the middle of a dictation (`mid_dictation`):
 --- the recorder keeps running (not started again), the reading or the open reply goes on, a reply is posted once with exactly what was said, and a command works afterwards.
-local function reload_midway(e2e, newer_core, mid_dictation)
-    local w = e2e.start({ ms_per_char = 25, seed = function(w)
-        w.post("alpha", report("alpha", 5))
-        w.post("beta", report("beta", 2))
-    end })
-    e2e.open("alpha")
-    e2e.voice_on()
-    e2e.wait("reading starts", function() return #speech_starts(e2e) > 0 end)
-    if mid_dictation then
-        w.mic("kws", "ATTENTION")
-        e2e.wait("the reply opens", function() return require("zulip.handsfree").reply ~= nil end)
-        vim.wait(300)
-        w.say("attention please")
-        -- `"open"`: the reload comes while the utterance is still going on (its words are in the reply, the recorder has not yet repeated them to end it)
-        vim.wait(mid_dictation == "open" and 200 or 700)
-    end
+--- The live reload itself; `newer_core`: onto a new core file, as after a published core.
+local function reload_now(e2e, newer_core)
     e2e.log_before_reload = require("zulip.voice").log_lines()   -- the new modules log afresh: a failure keeps this too
     local old_path = require("zulip.core").loaded_path
     if newer_core then   -- what `update.core_refresh` leaves for the reload: the same library under another name, loaded beside the running one
@@ -813,6 +799,24 @@ local function reload_midway(e2e, newer_core, mid_dictation)
     require("zulip.reload").at_once(function(err) result = err or "ok" end)
     e2e.wait("the reload is done", function() return result ~= nil end, 10000)
     e2e.ck("the reload succeeded", result == "ok", result)
+end
+local function reload_midway(e2e, newer_core, mid_dictation)
+    local w = e2e.start({ ms_per_char = 25, seed = function(w)
+        w.post("alpha", report("alpha", 5))
+        w.post("beta", report("beta", 2))
+    end })
+    e2e.open("alpha")
+    e2e.voice_on()
+    e2e.wait("reading starts", function() return #speech_starts(e2e) > 0 end)
+    if mid_dictation then
+        w.mic("kws", "ATTENTION")
+        e2e.wait("the reply opens", function() return require("zulip.handsfree").reply ~= nil end)
+        vim.wait(300)
+        w.say("attention please")
+        -- `"open"`: the reload comes while the utterance is still going on (its words are in the reply, the recorder has not yet repeated them to end it)
+        vim.wait(mid_dictation == "open" and 200 or 700)
+    end
+    reload_now(e2e, newer_core)
     e2e.watch_earcons()
     if newer_core then e2e.ck("the new core runs", require("zulip.core").loaded_path:find("newer-core", 1, true) ~= nil, require("zulip.core").loaded_path) end
     e2e.wait("voice control is on again", function() return require("zulip.handsfree").on end, 8000)
@@ -841,6 +845,49 @@ local function reload_midway(e2e, newer_core, mid_dictation)
     e2e.wait("a command works after the reload", function() return require("zulip.conversation").current.topic == "beta" end, 8000)
 end
 function S.live_reload_mid_reading(e2e) reload_midway(e2e, false, false) end
+--- 2026-12-27, 13:43 PST: a reload onto a new core during a take of 190 words made the whole take new speech, again after every reply: one old reply was posted 6 more times and "back 2" ran again.
+--- After any reload during a long take with finished replies and commands in it, nothing said before is sent or done again, and what is said after it goes out once.
+local function reload_keeps_the_past(e2e, newer_core, times)
+    local w = e2e.start({ seed = function(w) w.post("alpha", report("alpha", 3)) w.post("beta", report("beta", 2)) end })
+    e2e.open("alpha")
+    e2e.voice_on()
+    local many = {}
+    for i = 1, 70 do many[i] = "word" .. i end
+    local said = { "interrupt what are you doing " .. table.concat(many, " "), "replace " .. table.concat(many, " ") .. " it is wrong", "yes do it " .. table.concat(many, " ", 1, 40) }
+    for i, text in ipairs(said) do
+        w.mic("kws", "ATTENTION")
+        e2e.wait("reply " .. i .. " opens", function() return require("zulip.handsfree").reply ~= nil end)
+        vim.wait(300)
+        w.say("attention " .. text .. " tomato")
+        w.mic("kws", "TOMATO")
+        e2e.wait("reply " .. i .. " is posted", function() return #posts(e2e) == i end, 8000)
+        vim.wait(1700)
+    end
+    w.command("switch next")
+    e2e.wait("the command ran", function() return require("zulip.conversation").current.topic == "beta" end, 8000)
+    vim.wait(1500)
+    for _ = 1, times do
+        reload_now(e2e, newer_core)
+        e2e.wait("voice control is on again", function() return require("zulip.handsfree").on end, 8000)
+        vim.wait(times > 1 and 300 or 0)
+    end
+    vim.wait(6000)   -- the recorder repeats the take all the while
+    e2e.ck("nothing said before the reload is posted again", #posts(e2e) == #said, vim.tbl_map(function(p) return p.content end, posts(e2e)))
+    e2e.ck("no command said before the reload runs again", require("zulip.conversation").current.topic == "beta", require("zulip.conversation").current.topic)
+    for i, text in ipairs({ "this one is new", "this one is new", "and one more" }) do   -- the same words really said twice go out twice
+        w.mic("kws", "ATTENTION")
+        e2e.wait("a new reply opens", function() return require("zulip.handsfree").reply ~= nil end, 8000)
+        vim.wait(300)
+        w.say("attention " .. text .. " tomato")
+        w.mic("kws", "TOMATO")
+        e2e.wait("new reply " .. i .. " is posted", function() return #posts(e2e) == #said + i end, 8000)
+        vim.wait(3500)
+        e2e.ck("new reply " .. i .. " is posted once, as said", #posts(e2e) == #said + i and posts(e2e)[#said + i].content == text, posts(e2e)[#said + i])
+    end
+end
+function S.reload_in_a_long_take(e2e) reload_keeps_the_past(e2e, false, 1) end
+function S.reload_in_a_long_take_onto_a_new_core(e2e) reload_keeps_the_past(e2e, true, 1) end
+function S.reloads_in_a_row_in_a_long_take(e2e) reload_keeps_the_past(e2e, false, 2) end
 function S.live_reload_onto_newer_core(e2e) reload_midway(e2e, true, false) end
 function S.live_reload_mid_dictation(e2e) reload_midway(e2e, false, true) end
 function S.live_reload_onto_newer_core_mid_dictation(e2e) reload_midway(e2e, true, true) end

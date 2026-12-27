@@ -59,6 +59,13 @@ end
 function M.busy(tr, now_ms) return core.lib().st_busy(tr, now_ms) == 1 end
 function M.quiet_ms(tr, now_ms) return core.lib().st_quiet_ms(tr, now_ms) end
 function M.id(tr) return core.lib().st_id(tr) end
+--- The take so far as the tracker knows it, with committed segments no partial has shown yet; `nil` from a core older than this.
+function M.take(tr)
+    local lib = core.lib()
+    if not pcall(function() return lib.st_take end) then return nil end
+    local n = lib.st_take(tr)
+    return ffi.string(lib.st_out(), n)
+end
 
 --- A parser for what `record` writes to stderr, one `feed(data)` call per chunk read. Returns the items of the chunk:
 --- `{ kind = "ready" | "stats" | "kws" | "error" | "partial", text }` (a `kws` item also has `word` and `seconds`). A partial has no terminator (the next one, or `\n`, ends it) and
@@ -216,7 +223,7 @@ function M.start(language, handlers, standby)
                         rec.done_s = item.seconds
                         if handlers.on_done then handlers.on_done(item.seconds) end
                     elseif item.kind == "kws" then
-                        rec.kws_s = item.seconds
+                        rec.kws_s, rec.kws_ms = item.seconds, vim.uv.now()
                         log("stream: keyword %s at %.2f s of the take", item.word, item.seconds)
                         if handlers.on_kws then
                             handlers.on_kws(item.word, item.seconds)

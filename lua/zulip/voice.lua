@@ -1306,7 +1306,8 @@ function M.listen_stream(on_text, on_done, on_kws)
     -- 🧑 2026-12-21 "cutting me off again" (log 16:19:52): a restarted stream numbered its utterances from 1 again while the core had seen up to 30, so the core took
     -- every new utterance for one already finished and dropped it (the reply opened by the start word stayed empty and timed out): ids go on after the last one seen
     if not adopted then stream.step(tr, "seed", "", require("zulip.handsfree").next_utt(), vim.uv.now()) end
-    listener = { tracker = tr, started_ms = vim.uv.now(), timer = vim.uv.new_timer() }
+    if not adopted then _G.__zulip_replies_of_take = nil end
+    listener = { tracker = tr, take_text = adopted and adopted.take and adopted.take.text or nil, new_words = 0, started_ms = vim.uv.now(), timer = vim.uv.new_timer() }
     -- 🧑 2026-12-04 "voice control is dead, not one partial for 64 s": a stream that gives no output at all (not even its silence statistics) for STREAM_DEAD_MS
     -- is logged and restarted once.
     listener.last_output_ms = vim.uv.now()
@@ -1347,7 +1348,7 @@ function M.listen_stream(on_text, on_done, on_kws)
     end
     local function partial(text)
         listener.kws_ms = nil
-        listener.take_text = text
+        listener.take_text, listener.new_words = text, 0
         split_done()
         feed("partial", text)
         split_done()
@@ -1378,6 +1379,7 @@ function M.listen_stream(on_text, on_done, on_kws)
             hf.transcribed(seconds)
         end,
         on_segment = function(index, text, seconds)
+            listener.new_words = listener.new_words + select(2, text:gsub("%S+", ""))   -- perhaps shown by no partial yet
             feed("commit", text, index)
             if config.voice.kws ~= false then require("zulip.handsfree").segment(text, seconds) end   -- the core cuts the reply at the end word by these times
         end,
@@ -1464,6 +1466,27 @@ function M.shutdown()
     end
 end
 
+M.END_WORD_LATE_MS = 2000
+--- Whether the reply `text` is old speech of this take heard again: the same text went out before, and since the last reply (any one) the take got no longer by its words and no keyword was spotted.
+--- The memory outlives a reload. 2026-12-27: after a reload the whole take was new speech to the core, again after each reply, and one reply was posted 6 more times;
+--- one that begins with "replace" or "interrupt" would act on the agent each time.
+function M.replayed(text)
+    local l = M.listener
+    if not (l and l.tracker and l.recorder) then return false end
+    local words = function(s) return select(2, s:gsub("%S+", "")) end
+    local key, now, rec = vim.trim((text:lower():gsub("[%p%s]+", " "))), words(l.take_text or "") + l.new_words, l.recorder
+    local sent = rawget(_G, "__zulip_replies_of_take") or { texts = {} }
+    _G.__zulip_replies_of_take = sent
+    -- a keyword up to END_WORD_LATE_MS after the send is the end word of that very reply, spotted later than transcribed
+    if sent.texts[key] and (rec.kws_ms or 0) <= sent.ms + M.END_WORD_LATE_MS and now - sent.words < words(text) then return true end
+    sent.texts[key], sent.words, sent.ms = true, now, vim.uv.now()
+    return false
+end
+
+local function stream_take(l)
+    local text = require("zulip.stream").take(l.tracker)
+    return text ~= "" and text or nil
+end
 --- A live reload: leave the running stream process alone and keep it for the next modules (`listen_stream` takes it over). Returns whether it did.
 function M.detach_listener()
     local l = M.listener
@@ -1485,7 +1508,7 @@ function M.detach_listener()
     local h = l.recorder.handlers
     h.on_partial, h.on_kws, h.on_ready, h.on_output, h.on_segment, h.on_clip_end, h.on_join, h.on_done, h.on_speech = noop, noop, noop, noop, noop, noop, noop, noop, noop
     h.on_exit = function() _G.__zulip_stream = nil end
-    _G.__zulip_stream = { recorder = l.recorder, tracker = l.tracker, take = { text = l.take_text or "", id = require("zulip.stream").id(l.tracker) }, pid = l.recorder.pid, core_path = require("zulip.core").loaded_path }
+    _G.__zulip_stream = { recorder = l.recorder, tracker = l.tracker, take = { text = stream_take(l) or l.take_text or "", id = require("zulip.stream").id(l.tracker) }, pid = l.recorder.pid, core_path = require("zulip.core").loaded_path }
     log("stream: left running for the reload (pid %d)", l.recorder.pid)
     return true
 end
