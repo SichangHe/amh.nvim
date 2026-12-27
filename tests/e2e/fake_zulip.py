@@ -22,6 +22,7 @@ reject.set()
 queues = {"q1": 0}
 net_up = [True]   # `/_ctl/net`: down, every call of the plugin is dropped, the open event polls too
 held_topic = [None]   # `/_ctl/hold`: the history of this topic is not answered until another one, or none, is held
+heard = []   # `/_ctl/hears`: what the voice service answers to the next transcriptions, in order; `None`: an error
 relay_mode = ["up"]   # `/_ctl/relay`: `refuse` drops the connection of every call that concerns the voice relay, `hang` never answers it (the voice service or the machine behind it is down)
 
 
@@ -86,6 +87,9 @@ def handle(method, path, q, body):
             if stream == RELAY:
                 if m["subject"] == "ping":   # the voice service answers at once
                     make(AGENT, RELAY, "result", json.dumps({"voice": 1, "op": "result", "id": json.loads(m["content"])["id"], "stt": "up", "tts": "up"}))
+                if m["subject"] == "stt" and heard:
+                    text = heard.pop(0)
+                    make(AGENT, RELAY, "result", json.dumps({"voice": 1, "op": "result", "id": json.loads(m["content"])["id"], **({"error": "no answer"} if text is None else {"text": text})}))
                 log(ev="relay_post", op=m["subject"], audio=(lambda c: c.get("audio") if isinstance(c, dict) else None)(json.loads(m["content"]) if m["content"].startswith("{") else None))   # a request to the voice service (`ping`, `log`, ...)
             else:
                 log(ev="post", id=m["id"], stream=STREAMS[stream], topic=m["subject"], content=m["content"])
@@ -142,6 +146,9 @@ def control(op, a):
     if op == "hold":
         held_topic[0] = a.get("topic")
         lock.notify_all()
+        return {"result": "success"}
+    if op == "hears":
+        heard.append(a["text"])
         return {"result": "success"}
     if op == "relay":
         relay_mode[0] = a["mode"]

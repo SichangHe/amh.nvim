@@ -14,6 +14,8 @@ Static check 2026-12-23 at 88be533. Nothing was run. CPU, RAM and disk rates are
 - Self-update runs `git fetch` every minute in every Neovim (`update.check_minutes`). When a new commit has passed CI, it fast-forwards and reloads.
 - Every speech, playback or recording process gets a small watcher shell that wakes once a second and stops it if Neovim dies (`guard.lua`).
 - Local speech (`local_stt`, `local_tts`) is off by default. If set, it runs speech models on this machine and is likely the largest CPU and RAM cost.
+- Measured on an M3 Mac, 2026-12-27, by the agent of wstt: v0.12.14 with its large model always running took 31 % of the GPU, 29 % of a CPU core and 2.8 GB; an idle `wtts` took 0 % of the GPU.
+- `voice.remote` runs no `wtts` and no large wstt model here. Each spoken piece then costs one upload, one request and about two polls of the 60 calls a minute. Its load on the Mac is not measured yet.
 
 ## Disk
 

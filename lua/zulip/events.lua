@@ -182,7 +182,7 @@ function M.start(on_change, opts)
                 on_change(changed)
             end
             feed(3, max_id)
-        end, session.timeout_seconds)
+        end, session.timeout_seconds, opts.priority)
     end
     --- Feeds one event (tags in `src/ffi.rs`, `conn_step`) and performs the action the core returns.
     feed = function(tag, a)

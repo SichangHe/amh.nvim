@@ -458,6 +458,7 @@ function M.push_config()
 end
 
 --- The first utterance id a new stream may use: past every id the core has seen, so a restarted `wstt record` (ids from 1 again) is never taken for old speech.
+M.turn = 0   -- how often voice control was turned on: utterance numbers start again each time
 function M.next_utt() return seen_utt + 1 end
 
 --- What the listener calls with the words said since the last quiet (`quiet`: the speech stopped).
@@ -525,9 +526,11 @@ function M.queue_end() if owns_sounds() then M.step(TAG.queue_end) end end
 
 --- The words that wake the recognizer from standby (`voice.standby`), for `wstt record --standby`; nil when it must always run: turned off, a core that cannot tell when words are
 --- needed, or a start or command word the spotter does not know (only its transcript would ever show that word).
-function M.standby_words()
+function M.standby_words() return config.voice.standby ~= false and M.spotted_words() or nil end
+--- The start and command word when the on-device spotter knows both and the core tells when it wants words, else nil.
+function M.spotted_words()
     local v = config.voice
-    if v.standby == false or v.kws == false then return nil end
+    if v.kws == false then return nil end
     local ok, l = pcall(core.lib)
     if not ok or not pcall(function() return l.vs_wants_text end) or not pcall(function() return l.vs_transcribed end) then return nil end
     local start, command = (v.start_word or "attention"):upper(), (M.control_words()):upper()
@@ -576,6 +579,15 @@ function M.tells_progress() return pcall(function() return core.lib().vs_transcr
 
 --- No words came for utterance `id`, which a keyword opened: its transcript is empty (the core waited for it as speech going on, up to 30 s).
 function M.no_words(id) if M.on then M.step(TAG.final, "", id, 0, 0, 0) end end
+
+--- Speech of utterance `id` began, or it cannot be transcribed (`remote_stt.lua`).
+function M.onset(id)
+    if not M.on or voice.session then return end
+    push_threads()
+    seen_utt = math.max(seen_utt, id)
+    M.step(TAG.onset, "", id)
+end
+function M.failed(id) if M.on then M.step(TAG.failed, "", id) end end
 
 --- wstt ended a clip (a committed segment): the speech of utterance `id` is over, its transcript is still to come, and it must not hold reading meanwhile (core `ClipEnd`, tag 23).
 function M.clip_end(id)
@@ -658,6 +670,19 @@ function M.shutdown()
     M.reply, M.on = nil, false
 end
 
+--- `voice.remote` changed: the microphone is opened again the other way, voice control stays on.
+function M.relisten()
+    if not M.on then return end
+    voice.unlisten()
+    local tries = 0
+    local function again()
+        tries = tries + 1
+        if voice.listener and tries < 100 then return vim.defer_fn(again, 100) end
+        if M.on then voice.listen(M.on_text, function(err) if err then vim.notify("zulip voice: " .. err, vim.log.levels.ERROR) end end, M.kws) end
+    end
+    again()
+end
+
 --- Turn the listener on or off; `ctx.compose()` returns the compose buffer of the conversation.
 function M.toggle(ctx)
     if M.on then
@@ -674,7 +699,7 @@ function M.toggle(ctx)
         if err then
             return vim.notify("zulip voice: " .. err, vim.log.levels.ERROR)
         end
-        M.on = true
+        M.on, M.turn = true, M.turn + 1
         seen_utt, dictating, talking, over = 0, false, nil, nil
         M.push_config()
         M.step(TAG.voice_on, "", 1)

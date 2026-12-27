@@ -3,24 +3,34 @@
 A line of the file is written as is plus a newline, with these forms: `partial TEXT` is the take so far (`\\r ESC[2K TEXT`, no newline), `kws WORD` is `kws: WORD t=SECONDS`,
 `seg INDEX START TEXT` is `seg: INDEX START TEXT`, `join FIRST LAST TEXT` is `join: FIRST LAST TEXT`, `raw BYTES` is those bytes (Python escapes) and from then on nothing is printed by itself (a recorded trace replayed), `die` ends the process with code 2 (the microphone is gone). The take so far is repeated every $E2E_REPEAT_S (0.5) seconds while nothing new is said, as the real one does. On SIGINT it prints the stats line and exits 0.
 `transcribe FILE`: prints a fixed text."""
-import json, os, signal, sys, time
+import json, os, signal, struct, sys, threading, time
 def log(ev, **kw):
     with open(os.environ["E2E_LOG"], "a") as f:
         f.write(json.dumps({"t": time.time() * 1000, "src": "wstt", "ev": ev, **kw}) + "\n")
 if sys.argv[1:2] == ["transcribe"]:
     print("heard something"); sys.exit(0)
 if sys.argv[1:2] == ["help"]:
-    print("wstt record [--join]"); sys.exit(0)
+    print("wstt record [--join] " + os.environ.get("E2E_WSTT_OPTIONS", "")); sys.exit(0)
 if sys.argv[1:2] != ["record"]:
     sys.exit(2)
 def done(*_):
     sys.stderr.write("\nspeech_seconds=1.0 finalize_seconds=0.1\n"); sys.stderr.flush(); log("record_end"); os._exit(0)
 signal.signal(signal.SIGINT, done); signal.signal(signal.SIGTERM, done)
 pos = os.path.getsize(os.environ["E2E_MIC"])   # what was said before this start is not heard; read before the start is told, or the test's first word fell in between
-log("record_start", n=sum(1 for l in open(os.environ["E2E_LOG"]) if '"record_start"' in l) + 1)
+log("record_start", args=sys.argv[2:], n=sum(1 for l in open(os.environ["E2E_LOG"]) if '"record_start"' in l) + 1)
 out = sys.stderr
 out.write("recording; press Control-C to finish\n"); out.flush()
 path, t0 = os.environ["E2E_MIC"], time.time()
+loud = [False]   # `talk` / `hush`: whether the sound written to --audio-to is speech
+if "--audio-to" in sys.argv:
+    def sound(pipe):
+        frame, due = struct.pack("<2h", 6000, -6000) * 800, time.time()
+        with open(pipe, "wb", buffering=0) as f:
+            while True:
+                f.write(frame if loud[0] else bytes(len(frame)))
+                due += 0.1
+                time.sleep(max(0, due - time.time()))
+    threading.Thread(target=sound, args=(sys.argv[sys.argv.index("--audio-to") + 1],), daemon=True).start()
 beat_at = time.time()
 raw = False
 last, last_at, repeat_s = None, 0, float(os.environ.get("E2E_REPEAT_S", "0.5"))
@@ -33,6 +43,7 @@ while True:
         kind, _, rest = line.rstrip("\n").partition(" ")
         if kind == "partial": out.write("\r\033[2K" + rest); last, last_at = rest, time.time()
         elif kind == "kws": out.write(f"\nkws: {rest} t={time.time() - t0:.3f}\n")
+        elif kind in ("talk", "hush"): loud[0] = kind == "talk"
         elif kind == "seg": out.write(f"\nseg: {rest}\n")
         elif kind == "join": out.write(f"\njoin: {rest}\n")
         elif kind == "raw": out.write(rest.encode().decode("unicode_escape")); raw = True

@@ -82,4 +82,13 @@ input device (Dec 27 2026; `stream.lua` `device`)
 - `mic: NAME T` at the start and at each change goes to the log (`stream: microphone NAME from T s of the take`)
 - tested here with a made-up wstt; the switching itself by wstt's author with virtual devices only
 
+remote speech (Dec 27 2026; `voice.remote`, `:ZulipVoiceRemote on|off`, remembered in the state directory; `remote_stt.lua`, `local_tts.follow_remote`)
+- 🧑 "an option to use remote for. The S D T and T T S and so on ... They are draining the batteries and burning GPU like crazy"
+- on: the voice service makes the speech and no `wtts` runs; `wstt record --no-model` (from v0.12.18) keeps the microphone, echo cancellation and the keyword spotter here, so start words stay instant. With an older wstt recognizing stays local
+- its sound comes through `--audio-to` and is cut at pauses; a piece is sent only while the core wants words (input and command mode, dictation), plus the last piece of up to 3 s before a start word, because the spotter answers a little late. Other talk never leaves the machine
+- price: no partial text while talking, words come after a pause plus the way to the service and back, and nothing is recognized offline
+- a failed piece is asked again after 1, 3 and 8 s, and every 5 s for up to 280 s while Zulip is out of reach; after that its sound is kept as `not_transcribed.wav` in the cache directory (the last one only); the voice core puts the pieces of a reply in order by their numbers
+- the voice queue's poll may use the calls kept for sends while a transcription is awaited: in a busy minute the answer waited for the call cap (found by the e2e test)
+- tests: e2e `remote_speech_runs_no_local_engine`, `remote_listening_runs_no_model`, both with a made-up wstt
+
 releasing: `main` installs itself on the human's computer once the `test` workflow is green, so push an exact commit (`git push origin SHA:refs/heads/main`), never `HEAD` from a waiting job, and keep unapproved work in a worktree

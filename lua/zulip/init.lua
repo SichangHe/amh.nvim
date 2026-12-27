@@ -101,10 +101,12 @@ function M.setup(opts)
             config.voice.remote = command.args == "on"
             require("zulip.state").save()
             require("zulip.local_tts").follow_remote()
+            require("zulip.handsfree").relisten()
         elseif command.args ~= "" then
             return vim.notify("zulip voice: remote is on or off", vim.log.levels.WARN)
         end
-        vim.notify(config.voice.remote and "zulip voice: speech is made by the voice service; listening still runs on this machine" or "zulip voice: speech is made on this machine")
+        vim.notify(config.voice.remote and (require("zulip.remote_stt").listens() and "zulip voice: the voice service makes and recognizes speech; only the start words are spotted here"
+            or "zulip voice: the voice service makes speech; recognizing it stays here until wstt has --no-model") or "zulip voice: speech is made and recognized on this machine")
     end, { nargs = "?", complete = function() return { "on", "off" } end })
     vim.api.nvim_create_user_command("ZulipVoiceRecent", function(command)
         require("zulip.recent").command(command.args)

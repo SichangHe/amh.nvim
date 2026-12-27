@@ -28,6 +28,7 @@ local M = {
 }
 local n_requests = 0
 local waiters, ready = {}, nil
+local stt_waiting = 0   -- transcriptions asked for and not answered yet
 local PREPARED_TTL_MS = 6 * 3600 * 1000
 local URL_TTL_MS = 50000
 local FALLBACK_MS = 3000
@@ -208,6 +209,8 @@ local function with_relay(on_done, then_do)
                 end
             end, {
                 name = "voice",
+                -- The answer to spoken words comes through this poll: in a busy minute it may use the calls kept for sends, as the request did.
+                priority = function() return stt_waiting > 0 and "send" or nil end,
                 event_types = { "message" },
                 narrow = { { "stream", config.voice.channel } },
                 on_error = function(queue_err)
@@ -257,9 +260,11 @@ local function call(op, fields, on_done)
         timer:stop()
         timer:close()
         waiters[body.id] = nil
+        if op == "stt" then stt_waiting = stt_waiting - 1 end
         M.offline = err ~= nil and result == nil
         on_done(err, result)
     end
+    if op == "stt" then stt_waiting = stt_waiting + 1 end
     waiters[body.id] = function(result)
         finish(result.error, result)
     end
@@ -272,7 +277,7 @@ local function call(op, fields, on_done)
         if err and waiters[body.id] then
             finish(err)
         end
-    end)
+    end, nil, op == "stt" and "send" or nil)
 end
 
 M.log = log
@@ -449,7 +454,7 @@ function M.stt(path, on_done, prompt)
     end
     -- local speech to text with works-stt (`voice.local_stt`), on this machine or through `via`: the audio goes over standard input, so it works across ssh too
     local local_stt = config.voice.local_stt
-    if local_stt and #local_stt > 0 then
+    if local_stt and #local_stt > 0 and not require("zulip.remote_stt").enabled() then
         local file = io.open(path, "rb")
         local bytes = file and file:read("*a")
         if file then
@@ -482,7 +487,7 @@ function M.stt(path, on_done, prompt)
             call("stt", { uri = uri, attachment = ("[audio](%s)"):format(uri), prompt = prompt, lang = M.language() }, function(call_err, result)
                 on_done(call_err, result and result.text)
             end)
-        end)
+        end, nil, "send")   -- what the human says waits behind nothing
     end)
 end
 
@@ -690,6 +695,7 @@ local function close(session)
     session.timer:close()
     if session.on_text then
         M.listener = nil
+        if session.remote then return session.remote.on_close(session.exit) end
         if M.on_listener_stop and not session.stopped_by_user then
             M.on_listener_stop()
         end
@@ -703,7 +709,7 @@ local function close(session)
     if win ~= -1 then
         M.idle_bar(win)
     end
-    if session.send and not session.cancelled and vim.api.nvim_buf_is_valid(session.buf) then
+    if session.send and not session.incomplete and not session.cancelled and vim.api.nvim_buf_is_valid(session.buf) then
         log("sending the message")
         vim.api.nvim_buf_call(session.buf, function()
             vim.cmd("silent write")
@@ -741,6 +747,22 @@ local function drain(session)
 end
 
 --- Transcribe the speech `pcm` of `session` as the next piece.
+--- `pcm` through `M.stt`: `on_done(err, text)`.
+function M.transcribe(pcm, on_done)
+    local path = vim.fn.tempname() .. ".wav"
+    write_file(path, wav(pcm))
+    M.stt(path, function(err, text) os.remove(path) on_done(err, text) end)
+end
+
+--- Keep the speech `pcm` that nobody could transcribe (the last one only); returns its path.
+function M.keep_failed(pcm)
+    local dir = vim.fs.joinpath(vim.fn.stdpath("cache"), "zulip")
+    vim.fn.mkdir(dir, "p")
+    local path = vim.fs.joinpath(dir, "not_transcribed.wav")
+    write_file(path, wav(pcm))
+    return path
+end
+
 local VOICE_PROMPT = "Attention. Attention. Tomato." -- biases Whisper toward the hands-free control words
 
 local function send_piece(session, pcm)
@@ -756,6 +778,7 @@ local function send_piece(session, pcm)
         if err then
             log("piece %d: error %s", index, err)
             fail("speech to text: " .. err)
+            session.incomplete = true   -- the words stay in the box instead of going out with a hole
         end
         log("piece %d: heard %q", index, text or "")
         session.results[index] = text or ""
@@ -776,21 +799,21 @@ local function cut(session)
             audio = frame:rep(before) .. audio .. frame:rep(missing - before)
             log("padded the short piece (%d frames) with %d frames of silence", #session.piece, missing)
         end
-        send_piece(session, audio)
+        if session.remote then session.remote.on_piece(audio) else send_piece(session, audio) end
     end
     session.piece, session.silent_ms = {}, 0
 end
 
 --- Take one `FRAME_MS` frame of audio: track level, and cut a piece at a pause or at `max_piece_s`.
 local function feed_frame(session, frame)
-    if vim.uv.now() < M.mute_until_ms then
+    if vim.uv.now() < M.mute_until_ms and not session.clean then
         -- Our own earcon or speech is playing and the microphone hears it. Zero the samples, not only the level:
         -- a loud tone at the start of a piece made the service's speech detector reject the whole piece, speech included.
         frame = ("\0"):rep(#frame)
     end
     session.level = rms(frame)
     session.n_frames = session.n_frames + 1
-    session.all[#session.all + 1] = frame
+    if not session.remote then session.all[#session.all + 1] = frame end
     if session.n_frames == 1 then
         session.floor = session.level
     elseif session.level < session.floor then
@@ -838,7 +861,7 @@ local function feed_frame(session, frame)
         local _, pace_max = M.pace()
         max_s = pace_max or max_s
     end
-    if #session.piece * FRAME_MS >= max_s * 1000 then
+    if #session.piece * FRAME_MS >= max_s * 1000 or (session.remote and session.remote.on_frame()) then
         cut(session)
     end
 end
@@ -846,7 +869,7 @@ end
 --- Stop recording, keeping what was said; the pieces still being transcribed arrive afterwards.
 function M.stop_dictation()
     if M.session and not M.session.stopped then
-        M.session.recorder:write("q")
+        M.session.recorder:write(M.session.clean and "q\n" or "q")
     end
 end
 
@@ -895,13 +918,13 @@ local function settle(session)
     end
     log("recorder exited %d after %d frames; %d bytes unparsed; stderr %q", result.code, session.n_frames, #session.rest, vim.trim(result.stderr or ""))
     if session.cancelled or session.n_frames == 0 or session.max_level == 0 then
-        if session.max_level == 0 and session.n_frames > 0 and not session.cancelled then
+        if session.max_level == 0 and session.n_frames > 0 and not session.cancelled and not session.stopped_by_user then
             silent_mic()
         end
         session.n_sent = session.n_done
     else
         cut(session)
-        if session.n_sent == 0 then
+        if session.n_sent == 0 and not session.remote then
             log("no speech passed the threshold; sending the whole recording")
             send_piece(session, table.concat(session.all))
         end
@@ -954,6 +977,9 @@ function M.dictate(buf)
     if M.session then
         return M.stop_dictation()
     end
+    if require("zulip.remote_stt").enabled() then
+        return M.record(buf, require("zulip.remote_stt").cmd())
+    end
     if require("zulip.stream").enabled() then
         return dictate_stream(buf)
     end
@@ -973,7 +999,8 @@ end
 
 --- Record with the command `cmd`: into the compose buffer `buf`, or with `on_text(text)` (and no buffer)
 --- hand each transcribed piece to the callback, as the hands-free listener does.
-function M.record(buf, cmd, on_text)
+--- `remote` (`remote_stt.lua`'s listener): `on_frame()` after each frame (true: cut now), `on_piece(audio)` instead of a transcription, `on_stderr(data)`, `on_close(result)`.
+function M.record(buf, cmd, on_text, remote)
     local row, col, line = 1, 0, ""
     if buf then
         local win = vim.fn.bufwinid(buf)
@@ -981,7 +1008,7 @@ function M.record(buf, cmd, on_text)
         line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1]
     end
     local session = {
-        buf = buf, on_text = on_text, started_ms = vim.uv.now(), level = 0, n_frames = 0, n_sent = 0, n_done = 0, next = 1,
+        buf = buf, on_text = on_text, remote = remote, clean = require("zulip.remote_stt").enabled(), started_ms = vim.uv.now(), level = 0, n_frames = 0, n_sent = 0, n_done = 0, next = 1,
         results = {}, all = {}, sum_level = 0, clipped = 0, max_level = 0, hold = 0, floor = 0, peak = 0, threshold = 0, piece = {}, preroll = {}, silent_ms = 0, timer = vim.uv.new_timer(), rest = "",
         mark = buf and vim.api.nvim_buf_set_extmark(buf, ns, row - 1, line == "" and 0 or math.min(col + 1, #line), { right_gravity = true }),
     }
@@ -996,6 +1023,7 @@ function M.record(buf, cmd, on_text)
     session.recorder = spawn(cmd, {
         stdin = true,
         text = false,
+        stderr = remote and function(_, data) if data then vim.schedule(function() remote.on_stderr(data) end) end end or nil,
         stdout = function(_, data)
             vim.schedule(function()
                 if not data then
@@ -1231,6 +1259,9 @@ function M.listen(on_text, on_done, on_kws)
     if M.listener or M.resolving then
         return on_done()
     end
+    if on_kws and require("zulip.remote_stt").listens() then
+        return require("zulip.remote_stt").listen(on_text, on_done, on_kws)
+    end
     if require("zulip.stream").enabled() then
         return M.listen_stream(on_text, on_done, on_kws)
     end
@@ -1464,7 +1495,7 @@ function M.unlisten()
     M.mic_lost = nil
     if M.listener and not M.listener.stopped then
         M.listener.stopped_by_user = true
-        M.listener.recorder:write("q")
+        M.listener.recorder:write(M.listener.remote and "q\n" or "q")
     end
 end
 

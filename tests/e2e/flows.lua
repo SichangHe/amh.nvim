@@ -1290,6 +1290,106 @@ function S.remote_speech_runs_no_local_engine(e2e)
     e2e.ck("remembered too", state.load().remote == false and tts.enabled())
 end
 
+--- The other half of the same wish: with a wstt that can listen without its model, `:ZulipVoiceRemote on` keeps only the keyword spotter here. Speech outside a mode is sent nowhere; the piece
+--- that holds the start word, also when the pause after it had cut it already, and all that follows go to the service, an answer that fails is asked for again, and the reply is posted once.
+function S.remote_words_survive_a_switch_and_an_outage(e2e)
+    vim.env.XDG_CACHE_HOME = vim.fn.tempname()
+    vim.env.E2E_WSTT_OPTIONS = "--no-model --audio-to --device"
+    local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha", 1), { unread = false }) end })
+    local hf = require("zulip.handsfree")
+    local function asked() return #e2e.events("zulip", "relay_post", function(e) return e.op == "stt" end) end
+    require("zulip.config").voice.remote = true
+    e2e.open("alpha")
+    e2e.voice_on()
+    vim.wait(500)
+    w.mic("kws", "ATTENTION")
+    e2e.wait("the reply opens", function() return hf.reply ~= nil end, 2000)
+    w.hears(nil)
+    w.mic("talk") vim.wait(900) w.mic("hush")
+    e2e.wait("asked once, and it failed", function() return asked() == 1 end, 5000)
+    vim.wait(200)
+    vim.cmd("ZulipVoiceRemote off")
+    vim.wait(2500)   -- asked again after the switch: now the recognizer of this machine answers ("heard something")
+    vim.cmd("ZulipVoiceRemote on")
+    e2e.wait("remote again", function() local t = e2e.events("wstt", "record_start") return #t >= 3 and vim.tbl_contains(t[#t].args, "--no-model") end, 6000)
+    vim.wait(500)
+    w.net(false)
+    w.mic("talk") vim.wait(900) w.mic("hush")
+    vim.wait(14000)   -- longer than the three tries
+    w.hears("and during the outage")
+    w.net(true)
+    e2e.wait("asked again after the outage", function() return asked() == 2 end, 12000)
+    w.mic("kws", "TOMATO")
+    e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end, 10000)
+    e2e.ck("with all its words", posts(e2e)[1].content:lower():find("heard something.*and during the outage") ~= nil, posts(e2e))
+end
+function S.remote_listening_runs_no_model(e2e)
+    vim.env.XDG_CACHE_HOME = vim.fn.tempname()   -- a dictation is kept there
+    vim.env.E2E_WSTT_OPTIONS = "--no-model --audio-to --device --standby done:"
+    local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha", 1), { unread = false }) end })
+    local hf = require("zulip.handsfree")
+    local function takes() return e2e.events("wstt", "record_start") end
+    local function asked() return #e2e.events("zulip", "relay_post", function(e) return e.op == "stt" end) end
+    local function says(ms) w.mic("talk") vim.wait(ms) w.mic("hush") end
+    e2e.open("alpha")
+    e2e.voice_on()
+    e2e.ck("local: with the model", not vim.tbl_contains(takes()[1].args, "--no-model"), takes()[1])
+    vim.cmd("ZulipVoiceRemote on")
+    e2e.wait("the microphone opens again", function() return #takes() == 2 and #e2e.events("wstt", "record_end") == 1 end, 5000)
+    e2e.ck("without the model", vim.tbl_contains(takes()[2].args, "--no-model"), takes()[2])
+    vim.wait(1500)
+    says(1200)
+    vim.wait(4000)
+    e2e.ck("talk outside a mode is sent nowhere", asked() == 0 and not hf.reply)
+    says(700)
+    w.mic("kws", "TOMATO")
+    vim.wait(2500)
+    e2e.ck("talk with an end word outside a mode is sent nowhere", asked() == 0 and not hf.reply, asked())
+    w.hears(nil) w.hears("Attention.") w.hears("please fix the build tomato")
+    says(700)
+    vim.wait(800)   -- the pause cut the piece before the spotter answered
+    w.mic("kws", "ATTENTION")
+    e2e.wait("the reply opens", function() return hf.reply ~= nil end, 1000)
+    e2e.wait("asked again after the error", function() return asked() == 2 end, 5000)
+    w.mic("talk")
+    vim.wait(1500)
+    w.mic("kws", "TOMATO")
+    vim.wait(200)
+    w.mic("hush")
+    e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end, 8000)
+    vim.wait(1500)
+    e2e.ck("once, as said", #posts(e2e) == 1 and posts(e2e)[1].content == "please fix the build", posts(e2e))
+    e2e.ck("three questions to the service", asked() == 3, asked())
+    e2e.ck("no reply is open", hf.reply == nil)
+    w.post("beta", report("beta", 1), { unread = false })
+    e2e.wait("beta is listed", function() return vim.iter(require("zulip.sidebar").rows):find(function(r) return r.topic == "beta" end) ~= nil end, 5000)
+    w.hears("Tornado, switch to beta.")
+    w.mic("talk")
+    vim.wait(500)
+    w.mic("kws", "TORNADO")
+    vim.wait(900)
+    w.mic("hush")
+    e2e.wait("a command runs", function() return require("zulip.conversation").current.topic == "beta" end, 6000)
+    w.mic("die")
+    e2e.wait("a recorder that dies is started again", function() return #takes() == 3 end, 8000)
+    e2e.ck("voice control stays on", hf.on)
+    vim.cmd("ZulipVoiceRemote off")
+    e2e.wait("local again", function() return #takes() == 4 and not vim.tbl_contains(takes()[4].args, "--no-model") end, 8000)
+    local function leftovers() return vim.trim(vim.system({ "pgrep", "-af", vim.fn.fnamemodify(vim.fn.tempname(), ":h") .. ".*[.]pcm" }, { text = true }):wait().stdout or "") end
+    e2e.wait("nothing of the remote recorder is left running", function() return leftovers() == "" end, 4000)   -- the guard looks once a second
+    hf.toggle(require("zulip.conversation").context())
+    require("zulip.config").voice.remote = true
+    local conv = require("zulip.conversation")
+    conv.compose(conv.current)
+    require("zulip.voice").dictate(conv.composes[conv.current.key])
+    e2e.wait("dictation records without the model", function() return #takes() == 5 and vim.tbl_contains(takes()[5].args, "--no-model") end, 5000)
+    w.hears("typed by voice")
+    vim.wait(500)
+    says(900)
+    require("zulip.voice").stop_dictation()
+    e2e.wait("its words are in the box", function() return table.concat(vim.api.nvim_buf_get_lines(conv.composes[conv.current.key], 0, -1, false), "\n"):find("typed by voice", 1, true) ~= nil end, 6000)
+end
+
 --- Scenarios that fail on the current code, with what is wrong: `all.sh` runs them and reports them without failing, and fails when one starts to pass (remove it here then).
 S.known_failing = {
 }

@@ -120,7 +120,11 @@ end
 
 --- `priority`: `true` (urgent: what the human is waiting to see; takes the next slot ahead of every waiting call), `"send"` (urgent, and may use the calls kept for sends), `"background"`
 --- (prefetch, sidebar refresh: may use only the lower half of the cap, so half of it is always free for the rest), or nil (normal).
-function M.request(method, path, params, on_done, timeout_seconds, priority)
+--- A function that returns one of these is asked again while the call waits (an event poll becomes urgent once an answer is awaited).
+function M.request(method, path, params, on_done, timeout_seconds, priority_or_f)
+    local dynamic = type(priority_or_f) == "function"
+    local priority = priority_or_f
+    if dynamic then priority = priority_or_f() end
     local urgent = priority == true or priority == "send"
     local low = priority == "background" and 1 or 0
     local core = require("zulip.core")
@@ -137,7 +141,7 @@ function M.request(method, path, params, on_done, timeout_seconds, priority)
         M.connect(require("zulip.config").zuliprc, function(err)
             if job.killed then return on_done("cancelled") end
             if err then return on_done(err, nil, true) end
-            inner = M.request(method, path, params, on_done, timeout_seconds, priority)
+            inner = M.request(method, path, params, on_done, timeout_seconds, priority_or_f)
         end)
         return { kill = function(...) job.killed = true if inner then return inner.kill(...) end end }
     end
@@ -154,6 +158,15 @@ function M.request(method, path, params, on_done, timeout_seconds, priority)
     local function go()
         if job.killed then
             return on_done("cancelled")
+        end
+        if dynamic then
+            priority = priority_or_f()
+            urgent = priority == true or priority == "send"
+            low = priority == "background" and 1 or 0
+            if not urgent and job.counted then
+                job.counted = nil
+                urgent_waiting = urgent_waiting - 1
+            end
         end
         local retry_at
         if not urgent and urgent_waiting > 0 then
@@ -175,7 +188,8 @@ function M.request(method, path, params, on_done, timeout_seconds, priority)
                 job.counted = true
                 urgent_waiting = urgent_waiting + 1
             end
-            return vim.defer_fn(go, math.max(10, retry_at - core.now()))
+            local wait_ms = math.max(10, retry_at - core.now())
+            return vim.defer_fn(go, dynamic and math.min(wait_ms, 200) or wait_ms)
         end
         local waited = vim.uv.now() - job.queued_at
         local depth = waiting_n - (job.queued and 1 or 0)

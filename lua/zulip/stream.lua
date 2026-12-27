@@ -155,7 +155,7 @@ function M.can(option)
 end
 
 --- `voice.device` for `wstt record --device`: a name, else `default`, which follows the Mac's input device. An index means something to ffmpeg only.
-local function device()
+function M.device()
     local d = config.voice.device
     return (d == "auto" or d == "" or tonumber(d)) and "default" or d
 end
@@ -172,7 +172,7 @@ function M.start(language, handlers, standby)
     if standby and M.can("--standby") and M.can("done:") then vim.list_extend(cmd, { "--standby", standby }) else standby = nil end
     if config.voice.join and M.can("--join") then cmd[#cmd + 1] = "--join" end
     -- 🧑 2026-12-26 "does not handle switching. Input devices automatically"
-    if M.can("--device") then vim.list_extend(cmd, { "--device", device() }) end
+    if M.can("--device") then vim.list_extend(cmd, { "--device", M.device() }) end
     local tells_speech = M.can("--audio-to")
     local said = {}   -- the text of each committed segment
     local log = require("zulip.voice").log

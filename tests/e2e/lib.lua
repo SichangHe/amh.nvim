@@ -98,6 +98,8 @@ function M.start(opts)
     function w.relay(mode) ctl("relay", { mode = mode }) end
     --- The history of `topic` is not answered until `w.hold()`.
     function w.hold(topic) ctl("hold", { topic = topic or vim.NIL }) end
+    --- What the voice service answers to the next transcription (nil: an error).
+    function w.hears(text) ctl("hears", { text = text or vim.NIL }) end
     --- The whole server is out of reach (`up` false), or back.
     function w.net(up) ctl("net", { up = up }) end
     function w.reject(hold) ctl("reject", { hold = hold }) end
