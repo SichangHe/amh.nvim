@@ -89,6 +89,6 @@ remote speech (Dec 27 2026; `voice.remote`, `:ZulipVoiceRemote on|off`, remember
 - price: no partial text while talking, words come after a pause plus the way to the service and back, and nothing is recognized offline
 - a failed piece is asked again after 1, 3 and 8 s, and every 5 s for up to 280 s while Zulip is out of reach; after that its sound is kept as `not_transcribed.wav` in the cache directory (the last one only); the voice core puts the pieces of a reply in order by their numbers
 - the voice queue's poll may use the calls kept for sends while a transcription is awaited: in a busy minute the answer waited for the call cap (found by the e2e test)
-- tests: e2e `remote_speech_runs_no_local_engine`, `remote_listening_runs_no_model`, both with a made-up wstt
+- tests: e2e `remote_speech_runs_no_local_engine`, `remote_listening_runs_no_model`, `remote_words_survive_a_switch_and_an_outage` with a made-up wstt. `real_wstt_without_its_model` with the real one and a generated clip, run by hand on GitHub's Mac (2026-12-27, build 417ed91 of v0.12.18): the start word opened the reply, its 3 pieces arrived, one post. Not tested: a real microphone
 
 releasing: `main` installs itself on the human's computer once the `test` workflow is green, so push an exact commit (`git push origin SHA:refs/heads/main`), never `HEAD` from a waiting job, and keep unapproved work in a worktree

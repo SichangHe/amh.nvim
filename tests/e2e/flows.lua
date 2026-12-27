@@ -1292,6 +1292,24 @@ end
 
 --- The other half of the same wish: with a wstt that can listen without its model, `:ZulipVoiceRemote on` keeps only the keyword spotter here. Speech outside a mode is sent nowhere; the piece
 --- that holds the start word, also when the pause after it had cut it already, and all that follows go to the service, an answer that fails is asked for again, and the reply is posted once.
+--- With a real wstt (`E2E_REAL_WSTT`: a program named `wstt` that adds `--input CLIP` to `record` and logs `record_start`): its clip says "attention", "please fix the build", "tomato".
+--- Runs on a Mac only; elsewhere it checks nothing.
+function S.real_wstt_without_its_model(e2e)
+    if not vim.env.E2E_REAL_WSTT then return e2e.start({}) end
+    local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha", 1), { unread = false }) end })
+    require("zulip.config").voice.remote = true
+    e2e.ck("this wstt can listen without its model", require("zulip.remote_stt").listens())
+    e2e.open("alpha")
+    w.hears("Attention.") w.hears("Please fix the build.") w.hears("Tomato.")
+    e2e.voice_on()
+    e2e.wait("the reply opens", function() return require("zulip.handsfree").reply ~= nil end, 30000)
+    e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end, 20000)
+    e2e.ck("as said", posts(e2e)[1] and posts(e2e)[1].content:lower():find("please fix the build", 1, true) ~= nil and #posts(e2e) == 1, posts(e2e))
+    e2e.ck("it still listens", require("zulip.voice").listener ~= nil)
+    vim.cmd("ZulipVoiceRemote off")   -- with `--input` wstt ends a take only at the end of the file, so here SIGTERM ends it; with a microphone SIGINT does
+    e2e.wait("this machine's recognizer takes over", function() return #e2e.events("wstt", "record_start") == 2 end, 5000)
+    print(table.concat(require("zulip.voice").log_lines(), "\n"))
+end
 function S.remote_words_survive_a_switch_and_an_outage(e2e)
     vim.env.XDG_CACHE_HOME = vim.fn.tempname()
     vim.env.E2E_WSTT_OPTIONS = "--no-model --audio-to --device"

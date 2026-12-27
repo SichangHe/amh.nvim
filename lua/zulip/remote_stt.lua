@@ -25,12 +25,13 @@ end
 function M.listens() return M.enabled() and require("zulip.handsfree").spotted_words() ~= nil end
 
 --- 16 kHz mono 16-bit samples on stdout, wstt's lines on stderr, until a line on stdin or a signal. `cat` opens the pipe first, so nothing after wstt's start is missed;
---- it ends with wstt, and is ended when wstt never opened the pipe.
+--- it ends with wstt, and is ended when wstt never opened the pipe. wstt finishes a take on SIGINT only; SIGTERM, which just kills it, is for one that does not answer.
 local SCRIPT = [[p=$1; shift; mkfifo -m 600 "$p" || exit 1; exec 3<&0
 cat "$p" & c=$!
 "$@" --audio-to "$p" >/dev/null 3<&- & w=$!
-trap 'kill -TERM $w' INT TERM
-( read -r _ <&3; kill -TERM $w ) >/dev/null 2>&1 & r=$!
+end() { ( kill -INT $w; sleep 1.5; kill -TERM $w ) >/dev/null 2>&1 & }
+trap end INT TERM
+( read -r _ <&3; end ) >/dev/null 2>&1 & r=$!
 wait $w; s=$?
 while kill -0 $w 2>/dev/null; do wait $w; s=$?; done
 sleep 0.2; kill $r $c 2>/dev/null; rm -f "$p"; exit $s]]
