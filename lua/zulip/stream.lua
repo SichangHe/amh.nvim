@@ -182,7 +182,7 @@ function M.start(language, handlers, standby)
     if M.can("--device") then vim.list_extend(cmd, { "--device", M.device() }) end
     local tells_speech = M.can("--audio-to")
     local said = {}   -- the text of each committed segment
-    local log = require("zulip.voice").log
+    local function log(...) require("zulip.voice").log(...) end   -- looked up each time: this reader outlives a reload, and the lines belong in the log of the code running then
     log("stream: starting %s", table.concat(cmd, " "))
     local started, parse = vim.uv.now(), M.parser()
     local rec = { kws_s = 0 }

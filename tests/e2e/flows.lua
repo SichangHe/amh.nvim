@@ -884,6 +884,7 @@ local function reload_keeps_the_past(e2e, newer_core, times)
         vim.wait(3500)
         e2e.ck("new reply " .. i .. " is posted once, as said", #posts(e2e) == #said + i and posts(e2e)[#said + i].content == text, posts(e2e)[#said + i])
     end
+    e2e.ck("the keywords spotted after the reload are in the log", table.concat(require("zulip.voice").log_lines(), "\n"):find("stream: keyword ATTENTION", 1, true) ~= nil)
 end
 function S.reload_in_a_long_take(e2e) reload_keeps_the_past(e2e, false, 1) end
 function S.reload_in_a_long_take_onto_a_new_core(e2e) reload_keeps_the_past(e2e, true, 1) end
