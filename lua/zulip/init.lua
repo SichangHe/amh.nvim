@@ -54,7 +54,7 @@ function M.setup(opts)
     end
     -- 🧑 "Nvim plugin does not run TTS locally??": say which speech is used and why, so a log shows it
     require("zulip.voice").log("speech: %s (via=%s, wtts on PATH=%s, wstt on PATH=%s)",
-        #v.local_tts > 0 and ("local: " .. table.concat(v.local_tts, " ")) or "voice service",
+        v.remote and "voice service (voice.remote)" or #v.local_tts > 0 and ("local: " .. table.concat(v.local_tts, " ")) or "voice service",
         #v.via > 0 and table.concat(v.via, " ") or "none", tostring(vim.fn.executable("wtts") == 1), tostring(vim.fn.executable("wstt") == 1))
     require("zulip.local_tts").warm()
     local voice = require("zulip.voice")
@@ -96,6 +96,16 @@ function M.setup(opts)
         config.voice.language = l
         vim.notify("zulip voice: language " .. l .. " (hands-free uses it from its next start)")
     end, { nargs = "?", complete = function() return { "en", "zh", "auto" } end })
+    vim.api.nvim_create_user_command("ZulipVoiceRemote", function(command)
+        if command.args == "on" or command.args == "off" then
+            config.voice.remote = command.args == "on"
+            require("zulip.state").save()
+            require("zulip.local_tts").follow_remote()
+        elseif command.args ~= "" then
+            return vim.notify("zulip voice: remote is on or off", vim.log.levels.WARN)
+        end
+        vim.notify(config.voice.remote and "zulip voice: speech is made by the voice service; listening still runs on this machine" or "zulip voice: speech is made on this machine")
+    end, { nargs = "?", complete = function() return { "on", "off" } end })
     vim.api.nvim_create_user_command("ZulipVoiceRecent", function(command)
         require("zulip.recent").command(command.args)
     end, { nargs = "?", complete = function() return { "on", "off" } end })

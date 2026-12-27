@@ -1264,6 +1264,32 @@ function S.first_toggle_returns_to_the_last_thread(e2e)
     e2e.ck("the thread shown is the one kept", conv.last_left().key == "10/alpha", conv.last_left())
 end
 
+--- 🧑 2026-12-27 "The Neovim plugin should have an option to use remote ... They are draining the batteries and burning GPU like crazy.": `:ZulipVoiceRemote on` in the middle of a reading ends
+--- the local engine, the service is asked for the speech and none is made here; `off` brings it back. It is remembered.
+function S.remote_speech_runs_no_local_engine(e2e)
+    local w = e2e.start({ ms_per_char = 25, seed = function(w)
+        w.post("alpha", report("alpha", 3))
+        w.post("beta", report("beta", 2))
+    end })
+    local conv, state, tts = require("zulip.conversation"), require("zulip.state"), require("zulip.local_tts")
+    local function engines() return vim.trim(vim.system({ "pgrep", "-f", "nvim_zulip_tts_" .. vim.fn.getpid() }, { text = true }):wait().stdout or "") end
+    local function asked() return #e2e.events("zulip", "relay_post", function(e) return e.op == "tts" end) end
+    e2e.open("alpha")
+    e2e.wait("reading starts, spoken here", function() return #speech_starts(e2e) > 0 end)
+    e2e.ck("the local engine runs", engines() ~= "")
+    e2e.ck("the service was not asked", asked() == 0)
+    vim.cmd("ZulipVoiceRemote on")
+    e2e.wait("the local engine ended", function() return engines() == "" end, 3000)
+    local n = #e2e.spoken()
+    conv.open(vim.iter(require("zulip.sidebar").rows):find(function(r) return r.topic == "beta" end))
+    e2e.wait("the service is asked for beta", function() return asked() > 0 end, 5000)
+    e2e.ck("nothing more is spoken here", #e2e.spoken() == n and engines() == "", e2e.spoken())
+    e2e.ck("remembered", state.load().remote == true and not tts.enabled())
+    vim.cmd("ZulipVoiceRemote off")
+    e2e.wait("the engine is back", function() return engines() ~= "" end, 3000)
+    e2e.ck("remembered too", state.load().remote == false and tts.enabled())
+end
+
 --- Scenarios that fail on the current code, with what is wrong: `all.sh` runs them and reports them without failing, and fails when one starts to pass (remove it here then).
 S.known_failing = {
 }

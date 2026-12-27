@@ -41,6 +41,9 @@ return {
         --- Make speech on this machine (or through `via`) instead of the service, e.g. `{ "wtts" }` (github.com/SichangHe/works-tts);
         --- the command must accept `--lines DIR` as works-tts does. Empty uses the service.
         local_tts = {},
+        --- 🧑 2026-12-27 "an option to use remote ... They are draining the batteries and burning GPU like crazy": the service makes the speech although `local_tts` is there, and no local
+        --- engine runs. `:ZulipVoiceRemote on|off` changes it at once and is remembered. Speech to text does not follow it yet.
+        remote = false,
         --- Transcribe on this machine (or through `via`) instead of the service, e.g. `{ "wstt" }` (github.com/SichangHe/works-stt);
         --- the command must accept `transcribe FILE --no-clipboard` and print the text. Empty uses the service.
         local_stt = {},

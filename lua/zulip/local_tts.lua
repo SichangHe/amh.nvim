@@ -396,7 +396,16 @@ end
 
 --- Whether speech is made locally.
 function M.enabled()
-    return config.voice.local_tts ~= nil and #config.voice.local_tts > 0
+    return not config.voice.remote and config.voice.local_tts ~= nil and #config.voice.local_tts > 0
+end
+
+--- `voice.remote` changed: the engine ends and the service makes what still waited for it, or the engine loads again.
+function M.follow_remote()
+    if M.enabled() then return M.warm() end
+    local e = engine
+    M.stop()
+    engine = e
+    fail_all("speech is remote now")
 end
 
 --- Stop the engine (it is restarted on the next request).
