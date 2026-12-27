@@ -27,6 +27,7 @@ voice.play_loading = function(done) waiting = waiting + 1; require("zulip.audio"
 local function settle(ms) vim.wait(ms or 100, function() return false end, 10) end
 
 -- 1. the core's rule, through handsfree.conn
+hf.conn(0) hf.step(2, "", 1)   -- voice control on: without it the core says nothing about the connection
 hf.conn(2); settle()
 check("offline: Connection lost. said once", said, { "Connection lost." })
 hf.conn(1); hf.conn(2); settle()

@@ -30,6 +30,7 @@ check("say gives up after 4 s with false", vim.wait(5000, function() return got 
 
 -- the core's `say` action falls back to the notice tone, then reports the sound done (the core's line moves on)
 voice.tts = function(_, _, cb) vim.schedule(function() cb("offline") end) end
+hf.conn(0) hf.step(2, "", 1)   -- voice control on: without it the core says nothing about the connection
 hf.conn(2)
 check("the unspoken sentence became the notice tone", vim.wait(1000, function() return #tones > 0 end, 10) and tones, { "notice" })
 settle(200)
