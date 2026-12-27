@@ -132,6 +132,15 @@ function M.request(method, path, params, on_done, timeout_seconds, priority)
     rate = rate or lib.rate_new(CALLS_PER_MIN - CALLS_FOR_SENDS, CALLS_PER_MIN / 2, 60000)
     send_rate = send_rate or lib.rate_new(CALLS_FOR_SENDS, CALLS_FOR_SENDS, 60000)
     local job = { queued_at = vim.uv.now() }
+    if not M.account then   -- the thread opened again right after the start: it waits for the account
+        local inner
+        M.connect(require("zulip.config").zuliprc, function(err)
+            if job.killed then return on_done("cancelled") end
+            if err then return on_done(err, nil, true) end
+            inner = M.request(method, path, params, on_done, timeout_seconds, priority)
+        end)
+        return { kill = function(...) job.killed = true if inner then return inner.kill(...) end end }
+    end
     local function leave_queue()
         if job.queued then
             job.queued = nil

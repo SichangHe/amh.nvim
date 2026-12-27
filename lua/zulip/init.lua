@@ -10,6 +10,7 @@ M.opts = nil
 --- On exit: save the layout and end every child process first (nvim's own teardown of a child it still writes to dies of SIGPIPE, exit 141).
 function M.leave()
     pcall(require("zulip.sidebar").save_layout)
+    pcall(function() local conv = require("zulip.conversation") conv.save_last(conv.current) end)
     require("zulip.events").stop_all()
     require("zulip.local_tts").stop()
 end
@@ -20,7 +21,7 @@ function M.setup(opts)
     for key, value in pairs(vim.tbl_deep_extend("force", config, opts or {})) do
         config[key] = value
     end
-    local toggle = require("zulip.sidebar").toggle
+    local toggle = require("zulip.sidebar").toggle_or_return
     vim.api.nvim_create_user_command("Zulip", toggle, {})
     vim.api.nvim_create_user_command("ZulipRecover", function()
         require("zulip.api").connect(config.zuliprc, function(err)

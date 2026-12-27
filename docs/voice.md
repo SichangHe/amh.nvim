@@ -43,6 +43,7 @@
 - follow: when `run.following`, a chunk's end moves the cursor there, and a load moves it to the new position; a `CursorMoved` not caused by the player turns it off
 - keys: one table in `conversation.open`; voice actions sit on insert/change keys (`i o O a A s S c p r x I`) that do nothing in the read-only buffer, rare ones on `gv` + letter; `tests/run.lua` feeds the real keys; compose buffers only get `<C-g>` (normal), `<C-c>`, and `<CR>`/`<Esc>` while recording
 - status line: winbar of conversation windows from `status_line`
+- in voice control every switch says "Now on NAME" at the open, before anything is loaded; the waiting sound plays while a thread is fetched for the first time (`conversation.open`, `start_waiting`)
 - `after_reading` runs `conversation.switch_to` once the queue ends; `stop` cancels it
 
 audio location: `play_cmd` and `record_cmd` run here, or where `voice.via` says

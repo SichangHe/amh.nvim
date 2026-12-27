@@ -461,6 +461,15 @@ function M.toggle()
     M.start_events(true)
 end
 
+--- What `keys.toggle` and `:Zulip` do: `toggle`, but while this Neovim has shown no conversation yet, show the sidebar and, beside it, the conversation the previous Neovim showed last.
+function M.toggle_or_return()
+    local conv = require("zulip.conversation")
+    local last = not conv.current and conv.last_left()
+    if not last then return M.toggle() end
+    if window() then vim.api.nvim_set_current_win(window()) else M.toggle() end
+    conv.open(last)
+end
+
 -- 🧑 2026-12-04 "after :restart the windows are equal, the sidebar should be narrow": `:restart` brings the windows back from a session. The sidebar's buffer is a scratch one,
 -- so the session holds it as a blank window (and a session without `winsize`/`localoptions` loses its width and `winfixwidth`). The sidebar's presence is kept in
 -- `stdpath("state")/zulip_layout.json` and, after the session loads, that blank window becomes the sidebar again (never a second one) at its configured width.

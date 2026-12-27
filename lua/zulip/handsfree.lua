@@ -17,7 +17,7 @@ local M = {
 }
 
 local lib, h
-local TAG = { config = 0, topics = 1, voice_on = 2, dictating = 3, keyword = 4, onset = 5, partial = 6, final = 7, failed = 8, chunk_started = 9, chunk_ended = 10, message = 11, thread = 12, log_done = 19, cue = 20, announce = 22, loading = 27, conn = 28, queue_end = 29, tap = 13, timer = 14, sound_done = 15, urgent = 16, segment = 17, threads = 18, deleted = 26, here = 30, transcribed = 35 }
+local TAG = { config = 0, topics = 1, voice_on = 2, dictating = 3, keyword = 4, onset = 5, partial = 6, final = 7, failed = 8, chunk_started = 9, chunk_ended = 10, message = 11, thread = 12, log_done = 19, cue = 20, announce = 22, loading = 27, conn = 28, queue_end = 29, announce_ready = 36, tap = 13, timer = 14, sound_done = 15, urgent = 16, segment = 17, threads = 18, deleted = 26, here = 30, transcribed = 35 }
 local KW = { ATTENTION = 0, POTATO = 1, TORNADO = 2, TOMATO = 3 }
 local STATE = { session = 1, command = 2, suspended = 4, choice = 8, held = 16, sound = 32 }
 local EARCON = { ready = "ready", command = "command", done = "done", cancel = "cancel", empty = "empty", tick = "tick", pulse_input = "pulseInput", pulse_command = "pulseCommand", error = "error", nothing = "nothing",
@@ -185,7 +185,9 @@ function act.pause() was_playing = false if player.run and not player.paused() t
 local function now_on(name) -- "Now on X": the topic without its channel
     return "Now on " .. ((name:match("([^>]*)$") or name):gsub("^%s+", ""):gsub("[_>]", " "))
 end
+local last_sound, stopped_sound   -- ids: the sound the core asked for last, and the one it stopped last
 function act.sound(a)
+    last_sound = a.id
     -- 🧑 2026-12-13 "it doesn't play. starting indicator sound some of the times": every sound is logged when the core asks for it and when it ends, so a missing one shows
     local what = a.waiting and "waiting" or a.earcon and ("earcon " .. a.earcon) or a.urgent and ("urgent " .. a.urgent.topic) or a.announce and ("announce " .. a.announce) or ("say " .. words(a.say))
     voice.log("sound %d: %s", a.id or 0, what)
@@ -199,7 +201,7 @@ function act.sound(a)
     local text = a.announce and now_on(a.announce) or words(a.say)
     if text == "" then return done() end
     -- 🧑 "Indicator sounds sometimes disappear": speech that fails or times out (e.g. "Connection lost." with the voice service unreachable) becomes a tone, never silence
-    voice.say(text, function(ok) if ok == false then voice.log("voice core: %q could not be spoken: a tone instead", text); voice.play_earcon("notice", done) else done() end end)
+    voice.say(text, function(ok) if ok == false and stopped_sound ~= a.id then voice.log("voice core: %q could not be spoken: a tone instead", text); voice.play_earcon("notice", done) else done() end end, a.announce and function() M.step(TAG.announce_ready, a.announce) end)
 end
 function act.warm(a) -- the core's `Warm`: "Now on X" of the next and previous thread, made ahead
     voice.warm_say(vim.tbl_map(now_on, a.names))
@@ -213,7 +215,7 @@ function act.warm(a) -- the core's `Warm`: "Now on X" of the next and previous t
         if message then voice.warm_chunks(message) end
     end
 end
-function act.stop_sound() voice.log("sound stopped by the core"); require("zulip.audio").cancel() end   -- the sound playing ends and reports its `SoundDone`; what waited was dropped by the core
+function act.stop_sound() stopped_sound = last_sound voice.log("sound stopped by the core"); voice.stop_making(); require("zulip.audio").cancel() end   -- the sound playing ends and reports its `SoundDone`; what waited was dropped by the core
 function act.capture_from(a) voice.log("voice core: command capture from %d ms (the stream keeps everything said after the command word)", a.ms) end
 --- The reply of the conversation shown now: when the human or a redirect switched agents mid-reply, the old box gets its own text back and a new reply opens in the shown one.
 --- 🧑 "the agent shown always equals the agent a reply is sent to"
@@ -509,7 +511,13 @@ function M.cue(kind) if not owns_sounds() then return false end M.step(TAG.cue, 
 function M.announce(name) if not owns_sounds() then return false end sync_thread() M.step(TAG.announce, name) return true end
 --- Facts the core turns into sounds (ABI 3, DESIGN.md "Redesign: one owner per state"): the shell reports, the core decides what is heard.
 --- `loading(on)`: the reading's audio is loading or retrying; the core plays its waiting sound after 150 ms (its timer 8), never offline, in a session or while dictating.
-function M.loading(on) if owns_sounds() then M.step(TAG.loading, "", on and 1 or 0) end end
+--- 🧑 2026-12-27 "If it's loading, it should play loading sound": in voice control also while a thread never shown before is fetched (`what` = "history"; the reading's audio else).
+local loads, loading_told = {}, false
+function M.loading(on, what)
+    loads[what or "audio"] = on or nil
+    on = next(loads) ~= nil
+    if on ~= loading_told and owns_sounds() then loading_told = on M.step(TAG.loading, "", on and 1 or 0) end
+end
 --- `conn(state)`: the connection to Zulip, 0 live, 1 retrying, 2 offline; the core says "Connection lost." once, then silence, and "Reconnected.".
 function M.conn(s) if owns_sounds() then M.step(TAG.conn, "", s) end end
 --- The reading ran out by itself (not a stop, pause or switch): the core plays its end tone.
@@ -645,6 +653,7 @@ end
 --- Stop the timers and mark voice control off without saving (a reload; `voice.shutdown` stops the listener); `M.toggle` starts it again.
 function M.shutdown()
     stop_timers()
+    M.loading(false, "history")
     if lib then M.step(TAG.voice_on, "", 0) end
     M.reply, M.on = nil, false
 end
@@ -674,6 +683,7 @@ function M.toggle(ctx)
         require("zulip.state").save(true)
         voice.log("voice control on, start word %q, end word %q", config.voice.start_word, config.voice.end_word)
         voice.earcon("ready")
+        require("zulip.conversation").voice_came_on()
         player.paint()
         vim.notify(("zulip voice: voice control on; say \"%s\", finish a reply with \"%s\""):format(config.voice.start_word, config.voice.end_word))
     end, M.kws)

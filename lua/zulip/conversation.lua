@@ -335,12 +335,7 @@ function M.decide_playback(buf, conversation, unread_others)
         return
     end
     M.resume_on_load[conversation.key] = nil
-    -- 🧑 2026-12-02 "in voice control mode the plugin doesn't say which agent it switched to": "Now on NAME", queued in the audio actor
-    local announced = #unread_others == 0 and M.announce[conversation.key] and hf.on and not voice.session and not hf.reply
-    if announced then
-        local name = conversation.topic or conversation.name
-        if not hf.announce(name) then voice.say("Now on " .. name) end
-    end
+    local announced = M.announce[conversation.key]
     M.announce[conversation.key] = nil
     local run = player.run
     local bits = (config.voice.autoplay and 1 or 0) + ((voice.session or hf.reply) and 2 or 0) + ((run and run.buf == buf) and 4 or 0) + (#unread_others > 0 and 8 or 0)
@@ -520,14 +515,26 @@ local function apply(conversation, buf, messages, entering, quiet)
 end
 
 --- What the human waits for shows at once: "loading…" at the end of the buffer (the buffer's own text when it is empty). `M.stop_waiting(buf)` removes it when the fetch answers.
---- No sound: 🧑 "[Neovim] would play the loading sound when switching threads even when voice control is off". Fetching a thread is not loading audio (nothing may be read);
---- the waiting sound is the voice core's, after the player reports its audio loading (`handsfree.loading`).
+--- The core's waiting sound plays meanwhile when the thread shown is empty until then, in voice control only: 🧑 "[Neovim] would play the loading sound when switching threads even when
+--- voice control is off"; 🧑 2026-12-27 "If it's loading, it should play loading sound".
 local ns_wait = vim.api.nvim_create_namespace("zulip_loading")
 local waits = {}
+--- Tells the core whether the thread shown is being fetched for the first time: at every change of the thread shown, of its fetch and of voice control.
+function M.report_history()
+    local w = M.current and waits[M.bufs[M.current.key]]
+    require("zulip.handsfree").loading(require("zulip.handsfree").on and w and w.placeholder or false, "history")
+end
+--- Voice control came on, as it does by itself right after the first open: a thread still being fetched is announced now, but not when a reload reopened it.
+function M.voice_came_on()
+    local w = M.current and waits[M.bufs[M.current.key]]
+    if w and w.placeholder and not w.reopened then M.announce[M.current.key] = require("zulip.handsfree").announce(M.current.topic or M.current.name) end
+    M.report_history()
+end
 function M.stop_waiting(buf)
     local w = waits[buf]
     waits[buf] = nil
     if not w then return end
+    M.report_history()
     if valid(buf) then
         vim.api.nvim_buf_clear_namespace(buf, ns_wait, 0, -1)
         if w.placeholder and vim.api.nvim_buf_line_count(buf) == 1 and vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] == "loading…" then
@@ -539,11 +546,12 @@ function M.stop_waiting(buf)
 end
 function M.start_waiting(buf)
     if waits[buf] or not valid(buf) then return end
-    local w = {}
+    local w = { reopened = M.reopening }
     waits[buf] = w
     local n = vim.api.nvim_buf_line_count(buf)
     if n == 1 and vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1] == "" then
         w.placeholder = true
+        M.report_history()
         vim.bo[buf].modifiable = true
         vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "loading…" })
         vim.bo[buf].modifiable = false
@@ -1101,7 +1109,7 @@ end
 M.current, M.previous = nil, nil
 
 M.ctxs = {}   -- conversation key -> its hands-free context (compose buffer, stepping)
-M.announce = {}   -- conversation key -> the next decision (see `decide_playback`) says "Now on NAME" in voice control
+M.announce = {}   -- conversation key -> the next decision (see `decide_playback`) follows a "Now on NAME" said at the open
 M.resume_on_load = {}   -- conversation key -> the next load (from an open) may continue a reading cut off there
 --- THE conversation the human is on. The display, the playback and the reply target all read it (`M.current`; the hands-free context is `M.context()`), and this is the only
 --- place that changes it, for every way of getting there (an open, `:b`, a picker, a window). It is atomic: the previous one is remembered, and
@@ -1112,10 +1120,30 @@ function M.set_current(conversation)
         M.previous = M.current
     end
     M.current = conversation
+    M.report_history()
+    M.save_last(conversation)
     local run = player.run
     if run and run.buf ~= M.bufs[conversation.key] then
         player.stop()
     end
+end
+
+--- 🧑 2026-12-27 "on Neovim, once I press. Space OZ, I would like to be restored to the previous. In basically, what the thread was before I left. After I started up.":
+--- the thread shown last, kept on disk at every change and again at exit (of several Neovims, the one closed last counts), opened again by the first `keys.toggle` of the next one.
+local function last_path() return vim.fs.joinpath(vim.fn.stdpath("state"), "zulip_last_thread.json") end
+function M.save_last(conversation)
+    if not conversation then return end
+    local kept = {}
+    for _, field in ipairs({ "key", "name", "stream_id", "topic", "user_ids" }) do kept[field] = conversation[field] end
+    pcall(function()
+        vim.fn.mkdir(vim.fs.dirname(last_path()), "p")
+        vim.fn.writefile({ vim.json.encode(kept) }, last_path())
+    end)
+end
+--- The thread the previous Neovim showed last, nil when there is none.
+function M.last_left()
+    local ok, last = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(last_path()), "\n")) end)
+    return ok and type(last) == "table" and type(last.key) == "string" and type(last.name) == "string" and (last.stream_id and last.topic or last.user_ids) and last or nil
 end
 
 --- The hands-free context (compose buffer, stepping) of the conversation that is current now; `nil` before any conversation was opened.
@@ -1314,6 +1342,14 @@ function M.open(conversation)
     -- 🧑 2026-12-02 "switching is slower than the web app": the web app shows and plays from its cache and refreshes behind; so do we.
     -- The buffer already holds the last render; what to play is decided now from the cached messages, and the fetch only refreshes.
     local cached = M.shown[buf]
+    -- 🧑 2026-12-02 "in voice control mode the plugin doesn't say which agent it switched to"; 🧑 2026-12-27 "As soon as it registers, and opens up that thread, it should say, now at agent":
+    -- before anything is loaded or read, as the web app does
+    local hf = require("zulip.handsfree")
+    M.announce[conversation.key] = M.announce[conversation.key] and hf.on and not voice.session and not hf.reply
+    if M.announce[conversation.key] then
+        local name = conversation.topic or conversation.name
+        if not hf.announce(name) then voice.say("Now on " .. name) end
+    end
     if cached and api.account then
         local started = vim.uv.hrtime()
         M.decide_playback(buf, conversation, vim.tbl_filter(function(message)

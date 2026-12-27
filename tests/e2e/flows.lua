@@ -1185,6 +1185,85 @@ function S.silence_repeats_the_last_text(e2e)
     e2e.ck("the recorder was started once", #e2e.events("wstt", "record_start") == 1, e2e.events("wstt", "record_start"))
 end
 
+--- 🧑 2026-12-27 "First, it switches, then it waits for first message to load, and then it says now at agent ... As soon as it registers, and opens up that thread, it should say, now at agent ...
+--- If it's loading, it should play loading sound.": beta is opened, announced, then the waiting sound plays until its history comes and is read; nothing is announced again.
+function S.switch_says_where_before_it_loads(e2e)
+    local w = e2e.start({ ms_per_char = 25, seed = function(w)
+        w.post("alpha", report("alpha", 1), { unread = false })
+        w.post("beta", report("beta", 1))
+    end })
+    e2e.open("alpha")
+    e2e.voice_on()
+    vim.wait(1500)
+    local voice, conv, loops, playing = require("zulip.voice"), require("zulip.conversation"), 0, false
+    local real = voice.play_loading
+    voice.play_loading = function(done) loops, playing = loops + 1, true return real(function(...) playing = false return done(...) end) end
+    w.hold("beta")
+    conv.open(vim.iter(require("zulip.sidebar").rows):find(function(r) return r.topic == "beta" end))
+    local function said() return select(2, table.concat(e2e.spoken(), " | "):gsub("Now on beta", "")) end
+    e2e.wait("beta is announced while it loads", function() return said() == 1 end, 1500)
+    e2e.wait("then the waiting sound plays", function() return playing end, 4000)
+    e2e.ck("nothing of beta is shown yet", conv.shown[conv.bufs[conv.current.key]] == nil)
+    w.hold()
+    e2e.wait("beta is read", function() return table.concat(e2e.spoken(), " | "):find("beta", (table.concat(e2e.spoken(), " | "):find("Now on beta", 1, true)) + 11, true) ~= nil end, 4000)
+    e2e.wait("the waiting sound ends", function() return not playing end, 2000)
+    vim.wait(1000)
+    e2e.ck("announced once", said() == 1, e2e.spoken())
+end
+
+--- Voice control off is silent about a thread being fetched; on again meanwhile, the thread is announced and the waiting sound comes back.
+function S.history_wait_follows_voice_control(e2e)
+    local w = e2e.start({ ms_per_char = 25, seed = function(w)
+        w.post("alpha", report("alpha", 1), { unread = false })
+        w.post("beta", report("beta", 1), { unread = false })
+    end })
+    e2e.open("alpha")
+    e2e.voice_on()
+    vim.wait(1500)
+    local voice, conv, hf, playing = require("zulip.voice"), require("zulip.conversation"), require("zulip.handsfree"), false
+    local real = voice.play_loading
+    voice.play_loading = function(done) playing = true return real(function(...) playing = false return done(...) end) end
+    local alpha = conv.current
+    w.hold("beta")
+    conv.open(vim.iter(require("zulip.sidebar").rows):find(function(r) return r.topic == "beta" end))
+    e2e.wait("the waiting sound plays", function() return playing end, 5000)
+    vim.cmd("buffer " .. conv.bufs[alpha.key])
+    e2e.wait("silent in the thread that is loaded", function() return not playing end, 2000)
+    vim.cmd("buffer " .. conv.bufs["10/beta"])
+    e2e.wait("back in the one still loading", function() return playing end, 5000)
+    hf.toggle(conv.context())
+    vim.wait(1000)
+    e2e.ck("voice control off: silent", not hf.on and not playing)
+    local n = #e2e.spoken()
+    hf.toggle(conv.context())
+    e2e.wait("on again: announced", function() return table.concat(e2e.spoken(), " | ", n + 1):find("Now on beta", 1, true) ~= nil end, 4000)
+    e2e.wait("and the waiting sound plays", function() return playing end, 5000)
+    w.hold()
+    e2e.wait("loaded: silent", function() return not playing end, 3000)
+end
+
+--- 🧑 2026-12-27 "on Neovim, once I press. Space OZ, I would like to be restored to the previous. In basically, what the thread was before I left. After I started up.": the first `:Zulip`
+--- (the key's command) of a new Neovim shows the sidebar and the thread left last; the next one hides the sidebar as ever.
+function S.first_toggle_returns_to_the_last_thread(e2e)
+    local id
+    e2e.start({ ms_per_char = 25, seed = function(w)
+        w.post("alpha", report("alpha", 1), { unread = false })
+        id = w.post("beta", report("beta", 1), { unread = false })
+    end })
+    local conv, sidebar = require("zulip.conversation"), require("zulip.sidebar")
+    e2e.ck("nothing was left at the very first start", conv.last_left() == nil)
+    conv.save_last({ key = "10/beta", name = "AMH > beta", stream_id = 10, topic = "beta", messages = {} })
+    vim.cmd("Zulip")
+    e2e.ck("beta opens at once", conv.current and conv.current.key == "10/beta", conv.current)
+    e2e.wait("beta is shown", function() local s = conv.shown[conv.bufs["10/beta"]] return s and s.messages[1] and s.messages[1].id == id end)
+    e2e.wait("the list is shown", function() return sidebar.rows and #sidebar.rows > 0 end)
+    e2e.ck("two windows: the list and the thread", #vim.api.nvim_list_wins() == 2 and vim.api.nvim_get_current_buf() == conv.bufs["10/beta"], vim.api.nvim_list_wins())
+    vim.cmd("Zulip")
+    e2e.ck("the next one hides the list", #vim.api.nvim_list_wins() == 1)
+    conv.open(vim.iter(sidebar.rows):find(function(r) return r.topic == "alpha" end))
+    e2e.ck("the thread shown is the one kept", conv.last_left().key == "10/alpha", conv.last_left())
+end
+
 --- Scenarios that fail on the current code, with what is wrong: `all.sh` runs them and reports them without failing, and fails when one starts to pass (remove it here then).
 S.known_failing = {
 }

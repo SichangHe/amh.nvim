@@ -1127,17 +1127,21 @@ end
 --- Say a short confirmation such as "back three", then call `then_do(ok)` (also when speech fails, at once, so a command never waits on it).
 --- `ok` is false when nothing was spoken (no speech, or none within 4 s): the caller can play a tone instead, so a sound never silently disappears.
 M.saying = 0 -- prompts being made or spoken (`say`)
-function M.say(text, then_do)
+--- `on_made`: told once when its speech is there, also when the prompt was stopped meanwhile (`stop_making`; it is then kept for the next time).
+function M.say(text, then_do, on_made)
     then_do = then_do or function() end
+    on_made = on_made or function() end
     local done = false
     M.saying = M.saying + 1
     local function finish(ok)
         if not done then
             done = true
             M.saying = M.saying - 1
+            if M.making == finish then M.making = nil end
             then_do(ok == true)
         end
     end
+    M.making = finish
     local timer = vim.defer_fn(finish, 4000)
     local asked = vim.uv.now()
     local function tts(texts, idx, cb, opts)
@@ -1151,12 +1155,17 @@ function M.say(text, then_do)
             return finish()
         end
         M.fetch(bundle, function(fetch_err)
+            if not fetch_err and bundle.bytes then
+                if done then M.say_cache[text] = bundle end
+                on_made()
+            end
             if fetch_err or not bundle.bytes or done then
                 -- the clip exists but is not played: say why
                 log("say %q: speech made after %d ms but not played: %s", text, vim.uv.now() - asked,
                     fetch_err and ("fetch failed: " .. tostring(fetch_err)) or not bundle.bytes and "no audio bytes" or "its 4 s wait had ended (the command already ran)")
                 return finish()
             end
+            if M.making == finish then M.making = nil end
             pcall(function() timer:stop() end)   -- it plays: its end (not the 4 s wait) finishes it
             require("zulip.audio").play({ max_ms = (bundle.durationMs or 1500) + 3000 }, function(play_done)
                 log("say %q: playing (%d ms after asked)", text, vim.uv.now() - asked)
@@ -1169,6 +1178,13 @@ function M.say(text, then_do)
             end)
         end)
     end, { front = true })
+end
+
+--- Stops the prompt whose speech is still being made, if any (`audio.cancel` stops one that plays): it ends now and is not played when its speech comes.
+function M.stop_making()
+    local finish = M.making
+    M.making = nil
+    if finish then vim.schedule(finish) end
 end
 
 M.say_cache = {} -- spoken text -> bundle with bytes: prompts made ahead by `warm_say` (the core's `Warm`), played with no rendering wait

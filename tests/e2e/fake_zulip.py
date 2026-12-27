@@ -21,6 +21,7 @@ reject = threading.Event()
 reject.set()
 queues = {"q1": 0}
 net_up = [True]   # `/_ctl/net`: down, every call of the plugin is dropped, the open event polls too
+held_topic = [None]   # `/_ctl/hold`: the history of this topic is not answered until another one, or none, is held
 relay_mode = ["up"]   # `/_ctl/relay`: `refuse` drops the connection of every call that concerns the voice relay, `hang` never answers it (the voice service or the machine behind it is down)
 
 
@@ -73,6 +74,7 @@ def handle(method, path, q, body):
             return {"result": "success", "stream_id": next((i for i, n in STREAMS.items() if n == name), RELAY)}
         if path == "/messages" and method == "GET":
             narrow = json.loads(q.get("narrow", ["[]"])[0])
+            lock.wait_for(lambda: held_topic[0] is None or all(t["operand"] != held_topic[0] for t in narrow), 30)
             hits = [dict(m) for m in messages if matches(m, narrow)]
             at = q.get("anchor", ["newest"])[0]
             if at.isdigit() and q.get("num_before") == ["0"]:   # when was message `at` sent: it and the ones after it
@@ -135,6 +137,10 @@ def control(op, a):
         return {"result": "success"}
     if op == "net":
         net_up[0] = a["up"]
+        lock.notify_all()
+        return {"result": "success"}
+    if op == "hold":
+        held_topic[0] = a.get("topic")
         lock.notify_all()
         return {"result": "success"}
     if op == "relay":

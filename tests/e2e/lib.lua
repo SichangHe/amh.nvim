@@ -96,6 +96,8 @@ function M.start(opts)
     end
     --- The voice relay (the service behind the private channel) is `"up"`, `"refuse"` (connections dropped at once) or `"hang"` (never answers).
     function w.relay(mode) ctl("relay", { mode = mode }) end
+    --- The history of `topic` is not answered until `w.hold()`.
+    function w.hold(topic) ctl("hold", { topic = topic or vim.NIL }) end
     --- The whole server is out of reach (`up` false), or back.
     function w.net(up) ctl("net", { up = up }) end
     function w.reject(hold) ctl("reject", { hold = hold }) end
