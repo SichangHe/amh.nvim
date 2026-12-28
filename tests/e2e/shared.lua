@@ -20,7 +20,7 @@ local function play()
     local w
     local function alias(id) for k, v in pairs(ids) do if v == id then return k end end return tostring(id) end
     local function post(m) ids[m.as] = w.post(m.topic or "alpha", m.text, { unread = m.unread, sender = m.by, days_ago = m.days_ago }) end
-    w = e2e.start({ ms_per_char = 25, seed = function(world) w = world w.post("alpha", "Hello.", { unread = false }) for _, m in ipairs(s.seed or {}) do post(m) end end })
+    w = e2e.start({ ms_per_char = s.slow and 200 or 25, seed = function(world) w = world w.post("alpha", "Hello.", { unread = false }) for _, m in ipairs(s.seed or {}) do post(m) end end })
     if s.retired or s.priorities then   -- told by the voice service (`amh-state`), which the fake does not play
         for name, n in pairs(s.priorities or {}) do require("zulip.voice").priorities[name] = n end
         for _, name in ipairs(s.retired or {}) do require("zulip.voice").closed[name] = true end
