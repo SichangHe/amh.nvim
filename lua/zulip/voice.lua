@@ -1526,6 +1526,40 @@ M.priorities = {}
 --- Topics of closed tasks (name -> true); hidden unless unread.
 M.closed = {}
 local priorities_at = 0
+local closed_more = {}   -- message id -> the closed thread names in it; such a message never changes
+
+--- Names of closed threads in the messages `ids` (a ping's `closedMore`, agent_manager `zulip-voice/service/protocol.md`), each read once:
+--- `on_done(names, complete)`; `complete`: all of them could be read.
+local function closed_names(ids, on_done)
+    local n_left, complete = 1, true
+    local function one_done()
+        n_left = n_left - 1
+        if n_left > 0 then return end
+        local names, kept = {}, {}
+        for _, id in ipairs(ids) do
+            kept[id] = closed_more[id]
+            vim.list_extend(names, closed_more[id] or {})
+        end
+        closed_more = kept
+        on_done(names, complete)
+    end
+    for _, id in ipairs(ids) do
+        if not closed_more[id] then
+            n_left = n_left + 1
+            api.request("GET", ("/messages/%d"):format(id), { apply_markdown = false }, function(err, reply)
+                local ok, body = pcall(function() return vim.json.decode(reply.message.content) end)
+                if not err and ok and type(body) == "table" and type(body.closed_more) == "table" then
+                    closed_more[id] = body.closed_more
+                else
+                    complete = false
+                    M.log("closed threads in message %d not read: %s", id, tostring(err or "not a list"))
+                end
+                one_done()
+            end)
+        end
+    end
+    one_done()
+end
 
 --- Ask the service for the human manager's topic priorities (at most every minute); `on_change()` runs when they arrive and differ.
 function M.refresh_priorities(on_change)
@@ -1545,14 +1579,16 @@ function M.refresh_priorities(on_change)
                 end
             end
             -- 🧑 "I'm still seeing old threads ... agent switching also gives them as options": topics of closed tasks, named by the service
-            local closed = {}
-            for _, name in ipairs(type(result.closed) == "table" and result.closed or {}) do
-                closed[name] = true
-            end
-            if vim.inspect(fresh) ~= vim.inspect(M.priorities) or vim.inspect(closed) ~= vim.inspect(M.closed) then
-                M.priorities, M.closed = fresh, closed
-                on_change()
-            end
+            closed_names(type(result.closedMore) == "table" and result.closedMore or {}, function(more, complete)
+                local closed = complete and {} or vim.deepcopy(M.closed)   -- not all could be read: the names known before stay
+                for _, name in ipairs(vim.list_extend(type(result.closed) == "table" and result.closed or {}, more)) do
+                    closed[name] = true
+                end
+                if vim.inspect(fresh) ~= vim.inspect(M.priorities) or vim.inspect(closed) ~= vim.inspect(M.closed) then
+                    M.priorities, M.closed = fresh, closed
+                    on_change()
+                end
+            end)
         end)
     end)
 end
