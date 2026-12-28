@@ -32,6 +32,8 @@ reading aloud
 dictating
 - `p` in a conversation opens a reply and starts recording; `<C-g>` in a reply starts and stops it
 - the text appears while you talk with `wstt` on this machine, else after each pause
+- with a recent `wstt`, what you say around a pause is heard again as one, so a pause leaves fewer wrong full stops; the last words come up to about 0.4 s later
+    - `voice.join = false` turns that off
 - `<CR>` stops, waits for the last words and sends; `<Esc>` in normal mode cancels
 
 hands-free

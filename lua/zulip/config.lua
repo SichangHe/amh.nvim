@@ -57,8 +57,10 @@ return {
         --- `kws` is on and the spotter knows your start and command word). `false`: the large model always runs, as before.
         standby = true,
         --- Hear the parts of a dictation cut at pauses again as one, for fewer full stops inside sentences (`wstt record --join`, only when its `help` names it).
-        --- Off: a recognizer busy with that cannot be stopped, so the last words of a reply can wait seconds for it.
-        join = false,
+        --- Cost, measured on an M3: the last words come up to 0.37 s later (median). How long the live text waits meanwhile is not measured.
+        --- 🧑 2026-12-28 "It's annoying, but it's not worth it to pay extra cost to get rid of it.", then about 0.4 s: "Four point four seconds is acceptable."
+        --- `false`: every part keeps its own full stop.
+        join = true,
         --- 🧑 2026-12-20 "Neovim would have English as the default because. Terminal users usually know English."
         --- What you speak: `"en"` (every transcript English: keywords, replies, dictation), `"zh"`, or `"auto"` (detected per piece,
         --- so a reply may be Chinese). `:ZulipVoiceLanguage` changes it for this Neovim.
