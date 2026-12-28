@@ -26,3 +26,9 @@ scenarios shared with the web app
 - a known failure is listed beside its scenario (`known_failing.nvim`), and the run fails when it starts to pass
 - `SHOW=1` prints the outcome of `shared.lua NAME`, `STEPS=1` its steps
 - `w.net(false)` cuts the whole server off
+
+run on a machine without `ffmpeg` or with a core not yet published
+- `ZULIP_VOICE_CORE_LIB=.../target/release/libvoice_core.so`; never the debug library: its slowness gives false failures. Rerun a failure with the same library before calling it load
+- scenarios `*_onto_*` write a second library beside the first: one directory for each, else they overwrite a loaded library and crash
+- without `ffmpeg` these fail, not by a fault: unit `local_tts`, `hold_leadin`, `loading_sound`, `fixes_reading`, `pause_after_start`, `queue_end`, `recent_voice`, `reconnect_resume`, `lookahead_stall`, `tts_supersede`; e2e `recent_voice_goes_with_a_log`. `exit_after_stop` times out on oak, with old code too; e2e `history_wait_follows_voice_control` fails under load and passes alone
+- order of a change in both repositories: the plugin first (the core's release run tests the plugin's main), unless a new plugin test needs the new core: then the core first. Shared scenarios that need a new core go to agent_manager's main only after the plugin's own run ended

@@ -73,6 +73,8 @@ modules in `lua/zulip/`
     - snapshot: setup options, sidebar and conversation windows with cursors (as `conversation.left`), current and previous conversation, hands-free, autoplay, follow
     - teardown: each module's stop (timers, listener, processes, queues), then every zulip buffer is wiped (their keymaps and autocmds bind old closures); windows keep a blank buffer
     - unload `zulip.*` except `core`, `setup` again, reopen windows with `conversation.open` (hands-free comes back through `state.handsfree` on the current buffer)
+    - the running `wstt record` and its take go on (`voice.detach_listener`, `stream.adopt`): with the same core file the tracker handle stays, with a new one a fresh tracker is told the whole take is used (`st_take`, `seed`).
+      Nothing said before a reload may be sent or run again (2026-12-27 it was: agent_manager `zulip-voice/core/BUGS.md`); `voice.replayed` is the second guard. The recorder's reader closure is the old code's: it must look modules up at each call
     - failure: tear down the partial new modules, put the old ones back in `package.loaded`, set them up again, report
     - the running `reload` is the old code: it relies only on `setup`, `toggle`, `open`, `package.loaded`
 - `viz`: previews under upload links via snacks.nvim image placements
