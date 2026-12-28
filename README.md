@@ -1,8 +1,8 @@
-# nvim_zulip
+# amh.nvim
 
 (authored by agents unless marked 🧑)
 
-Read, hear and answer your [Zulip](https://zulip.com) conversations in Neovim. It is made for people who work with many coding agents that report in Zulip, each agent in its own Zulip topic. [AMH (agent_manager)](https://github.com/SichangHe/agent_manager), a program that runs such agents, sets that up. Reading and replying work with any Zulip account.
+Read, hear and answer your [Zulip](https://zulip.com) conversations in Neovim. It is made for people who work with many coding agents that report in Zulip, each agent in its own Zulip topic. [AMH (agent_manager)](https://github.com/SichangHe/agent_manager), a program that runs such agents, sets that up. Reading and replying work with any Zulip account. Its name was nvim_zulip until December 2026; its commands still begin with `:Zulip`.
 
 - a sidebar lists your conversations with their unread counts
 - each conversation is a Markdown buffer; you write replies in a normal buffer
@@ -16,7 +16,7 @@ You need Neovim 0.11 or newer, `curl` and `git`, on macOS or on Linux x86-64.
 2. Add the plugin, here with [lazy.nvim](https://github.com/folke/lazy.nvim). This line leaves reading aloud off; it is on by default:
 
 ```lua
-{ "SichangHe/nvim_zulip", opts = { voice = { autoplay = false } } }
+{ "SichangHe/amh.nvim", opts = { voice = { autoplay = false } } }
 ```
 
 Two things to know before you install:

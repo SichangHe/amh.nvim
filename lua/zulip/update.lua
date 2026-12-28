@@ -6,7 +6,7 @@
 local config = require("zulip.config")
 local M = {}
 
-local REPO = "SichangHe/nvim_zulip"
+local REPO = "SichangHe/amh.nvim"
 --- The plugin's checkout: this file is <root>/lua/zulip/update.lua.
 function M.root()
     return vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))))
@@ -113,7 +113,7 @@ function M.check(manual)
                             -- file beside the old one (`reload.new_core`); if that is impossible (download failed, declarations clash), a restart is needed and the human is told once.
                             M.core_refresh(function(core_err)
                             local in_place = reload and (package.loaded["zulip"] or {}).opts and not core_err
-                            local msg = ("nvim_zulip updated %s -> %s%s; %s"):format(head:sub(1, 7), remote:sub(1, 7),
+                            local msg = ("amh.nvim updated %s -> %s%s; %s"):format(head:sub(1, 7), remote:sub(1, 7),
                                 core_err and (" (voice core download failed: " .. core_err .. ")") or "",
                                 in_place and "reloading now" or ("restart Neovim to use it" .. (vim.fn.exists(":restart") == 2 and " (:restart)" or "")))
                             log("%s", msg)
@@ -146,7 +146,7 @@ function M.stop()
     end
 end
 function M.start()
-    vim.api.nvim_create_user_command("ZulipUpdate", function() M.check(true) end, { desc = "Update nvim_zulip now (only to a version whose tests passed)" })
+    vim.api.nvim_create_user_command("ZulipUpdate", function() M.check(true) end, { desc = "Update amh.nvim now (only to a version whose tests passed)" })
     if not config.update.auto then return end
     timer = timer or vim.uv.new_timer()
     -- every minute: a new commit is taken about a minute after its tests pass (a fetch is one cheap request)
