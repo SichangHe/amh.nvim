@@ -4,6 +4,8 @@
 
 Read, hear and answer your [Zulip](https://zulip.com) conversations in Neovim. It is made for people who work with many coding agents that report in Zulip, each agent in its own Zulip topic. [AMH (agent_manager)](https://github.com/SichangHe/agent_manager), a program that runs such agents, sets that up. Reading and replying work with any Zulip account. Its name was nvim_zulip until December 2026; its commands still begin with `:Zulip`.
 
+[![One-minute demo without sound: open an agent's conversation, answer it, then switch and answer by voice](https://github.com/SichangHe/amh.nvim/releases/download/demo/amh-nvim.gif)](https://github.com/SichangHe/amh.nvim/releases/download/demo/amh-nvim.mp4)
+
 - a sidebar lists your conversations with their unread counts
 - each conversation is a Markdown buffer; you write replies in a normal buffer
 - new messages can be read aloud, and you can dictate replies or do everything by voice (optional, see [Voice](#voice))

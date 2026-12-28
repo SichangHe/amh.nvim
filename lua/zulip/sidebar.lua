@@ -215,7 +215,8 @@ function M.conversations(messages, my_id)
         end
         conversation.newest_id = message.id
         -- 🧑 "Don't show messages I sent as unread"
-        if not vim.list_contains(message.flags, "read") and message.sender_id ~= my_id then
+        -- read here, and the server does not know yet: read
+        if not vim.list_contains(message.flags, "read") and message.sender_id ~= my_id and not vim.list_contains(require("zulip.reads").pending, message.id) then
             conversation.n_unread = conversation.n_unread + 1
         end
     end
@@ -580,6 +581,22 @@ function M.apply_event(event)
     return true
 end
 
+--- Changes the unread counts of the rows by `delta` (conversation key -> number) and redraws the list. Messages read here count at once (`reads.lua`): their event from the server finds them read already.
+function M.count_unread(delta)
+    local changed = false
+    for _, row in ipairs(M.rows) do
+        if delta[row.key] then
+            row.n_unread = math.max(0, (row.n_unread or 0) + delta[row.key])
+            changed = true
+        end
+    end
+    if changed and M.window() then
+        local rows = vim.list_slice(M.rows)
+        M.sort(rows)
+        render(rows)
+    end
+end
+
 --- Messages marked read or unread: the rows whose cached conversation holds them are updated; `false` when some are not cached.
 function M.apply_flags(event)
     if event.flag ~= "read" or type(event.messages) ~= "table" then
@@ -605,18 +622,7 @@ function M.apply_flags(event)
             end
         end
     end
-    local changed = false
-    for _, row in ipairs(M.rows) do
-        if delta[row.key] then
-            row.n_unread = math.max(0, (row.n_unread or 0) + delta[row.key])
-            changed = true
-        end
-    end
-    if changed then
-        local rows = vim.list_slice(M.rows)
-        M.sort(rows)
-        render(rows)
-    end
+    M.count_unread(delta)
     return next(left) == nil
 end
 

@@ -32,20 +32,25 @@ end
 --- Shows the ids read in every buffer (the cached flags a re-render reads, too: else the next event, the human's own reply, would show a heard message unread again
 --- and it would be read again; human log 2026-12-11 16:35:34), sends the core's request, keeps its timer.
 function run(o)
+    M.pending = o.persist
     if #o.read > 0 then
         local set = {}
         for _, id in ipairs(o.read) do set[id] = true; known[id] = true end
         local ok, conversation = pcall(require, "zulip.conversation")
-        for _, shown in pairs(ok and conversation.shown or {}) do
+        local n_read = {}   -- buffer -> how many of its unread messages
+        for buf, shown in pairs(ok and conversation.shown or {}) do
             for _, m in ipairs(shown.messages or {}) do
                 if set[m.id] then
+                    if shown.unread[m.id] then n_read[buf] = (n_read[buf] or 0) + 1 end
                     shown.unread[m.id] = nil
                     if not vim.list_contains(m.flags or {}, "read") then m.flags = vim.list_extend(vim.list_slice(m.flags or {}), { "read" }) end
                 end
             end
         end
+        local delta = {}
+        for key, buf in pairs(ok and conversation.bufs or {}) do delta[key] = n_read[buf] and -n_read[buf] end
+        if next(delta) then require("zulip.sidebar").count_unread(delta) end
     end
-    M.pending = o.persist
     timer = timer or vim.uv.new_timer()
     timer:stop()
     if o.wake then timer:start(o.wake, 0, vim.schedule_wrap(function() step(TAG.tick) end)) end

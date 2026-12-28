@@ -290,6 +290,19 @@ function S.outbox_separators(e2e)
     e2e.ck("only corrected text posted", #posts == 1 and posts[1].content == "corrected")
 end
 
+--- Found while recording the demo video (2026-12-28): a message read aloud was marked read on the server, but the list counted it as unread until the next full refresh.
+function S.a_heard_message_is_no_longer_counted_unread(e2e)
+    e2e.start({ seed = function(w) w.post("beta", "Other one.") w.post("alpha", "One line.") end })
+    e2e.open("alpha")
+    local sidebar = require("zulip.sidebar")
+    local function count(topic) return vim.iter(sidebar.rows):find(function(r) return r.topic == topic end).n_unread end
+    e2e.wait("marked read on the server", function() return #e2e.events("zulip", "flags") > 0 end)
+    vim.wait(500)
+    e2e.ck("the heard one", count("alpha") == 0, count("alpha"))
+    e2e.ck("the list shows it", not table.concat(vim.api.nvim_buf_get_lines(sidebar.buf, 0, -1, false), "\n"):find("1 AMH > alpha", 1, true))
+    e2e.ck("the other one", count("beta") == 1, count("beta"))
+end
+
 function S.delete_unread(e2e)
     local w = e2e.start()
     require("zulip.config").voice.autoplay = false
