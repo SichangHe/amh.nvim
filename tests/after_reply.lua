@@ -29,7 +29,6 @@ hf.ctx = { compose = function() return buf end, step = function() end }
 
 -- the player: a run of the agent's last reply, read already, paused by the human
 local paused, continued, stopped = true, 0, 0
-player.run = { state = "paused", buf = buf }
 player.paused = function() return player.run ~= nil and paused end
 player.held = function() return false end
 player.toggle_pause = function() paused = not paused end
@@ -44,6 +43,7 @@ local function settle(ms) vim.wait(ms or 200, function() return false end) end
 local function kws(dt, word) clock = clock + dt * 1000 hf.kws(word, L.tracker, clock / 1000) end
 local function partial(dt, text) clock = clock + dt * 1000 L.partial(text) end
 settle()
+player.run = { state = "paused", buf = buf }   -- only now: voice control coming on goes on with a paused reading by itself (autoplay), which a busy machine did before the start word
 kws(1, "ATTENTION") settle()
 check("session open", hf.reply ~= nil, true)
 partial(1.5, "Thanks, go on. Tomato.")
