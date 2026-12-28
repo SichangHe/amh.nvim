@@ -1216,8 +1216,7 @@ function M.open(conversation)
             M.compose(conversation, M.quote(selection))
         end, { buffer = buf, desc = "Quote the selection into a reply" })
         vim.keymap.set("n", "gf", M.goto_tag, { buffer = buf, desc = "Open the conversation of the tag under the cursor" })
-        vim.keymap.set("n", "p", viz.toggle, { buffer = buf, desc = "Show or hide previews" })
-        vim.keymap.set("n", "gx", viz.open, { buffer = buf, desc = "Open the upload on this line" })
+        vim.keymap.set("n", "gx", viz.open, { buffer = buf, desc = "Open the upload or link on this line" })
         local keys = config.voice.keys
         local handsfree_ctx
         handsfree_ctx = {
@@ -1248,7 +1247,7 @@ function M.open(conversation)
             { keys.next_chunk, "next chunk", function() step(buf, conversation, "chunk", 1) end },
             { keys.prev_chunk, "previous chunk", function() step(buf, conversation, "chunk", -1) end },
             { keys.next_message, "next message", function() step(buf, conversation, "message", 1) end },
-            { keys.prev_message, "previous message (restarts the current one first)", function() step(buf, conversation, "message", -1) end },
+            { keys.prev_message, "beginning of the message; in its first chunk the message before", function() step(buf, conversation, "message", -1) end },
             { keys.faster, "faster", function() player.change_speed(0.1) end },
             { keys.slower, "slower", function() player.change_speed(-0.1) end },
             { keys.follow, "toggle keeping the spoken chunk in view", player.toggle_follow },
@@ -1263,6 +1262,7 @@ function M.open(conversation)
             { keys.check, "test player, microphone and service", voice.check },
             { keys.log, "send the voice log to the server", voice.send_log },
             { keys.device, "choose the microphone", function() voice.choose_device() end },
+            { keys.previews, "show or hide previews of images and PDFs", viz.toggle },
             { keys.switch_back, "switch back to the previous conversation", function() require("zulip.handsfree").switch_back() end },
             { keys.next_unread, "next conversation with unread messages", function() require("zulip.handsfree").next_unread() end },
         }

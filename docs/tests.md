@@ -8,3 +8,5 @@
     - `ZULIPRC=path nvim -l tests/run.lua` sends one direct message from the account to itself
     - `ZULIPRC=path nvim -l tests/voice.lua` needs the voice service
 - the whole plugin against a made-up server: [end-to-end tests](e2e.md)
+
+releasing: `main` installs itself on the human's computer once the `test` workflow is green, so push an exact commit (`git push origin SHA:refs/heads/main`), never `HEAD` from a waiting job, and keep unapproved work in a worktree

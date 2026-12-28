@@ -99,7 +99,7 @@ function M.toggle()
 end
 
 --- Open the uploaded HTML (else any upload) on the cursor line:
---- with `viz` on PATH it goes to the viz page in the browser, else to `vim.ui.open`.
+--- with `viz` on PATH it goes to the viz page in the browser, else to `vim.ui.open`. Without an upload: the web link under the cursor, else the first of the line.
 function M.open()
     local uploads = M.uploads(vim.api.nvim_get_current_line())
     table.sort(uploads, function(a, b)
@@ -107,7 +107,10 @@ function M.open()
     end)
     local upload = uploads[1]
     if not upload then
-        return vim.notify("zulip: no upload on this line", vim.log.levels.WARN)
+        local pattern = "https?://[^%s%)%]>\"]+"
+        local url = vim.fn.expand("<cWORD>"):match(pattern) or vim.api.nvim_get_current_line():match(pattern)
+        if url then return vim.ui.open(url) end
+        return vim.notify("zulip: no upload or link on this line", vim.log.levels.WARN)
     end
     fetch(upload.path, function(file)
         if vim.fn.executable("viz") == 1 then

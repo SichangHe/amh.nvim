@@ -23,11 +23,11 @@ conversation
     - in visual mode: quote the selection in it
 - `R` reload; new messages also appear by themselves, without moving the cursor
 - `gf` on a task name such as `[some_task]` or `some_task.md`: open the topic of that name
-- `gx` open the upload on this line; not for ordinary links
+- `gx` open the upload on this line, else the link
     - an upload goes to a `viz` command when there is one, else to the system's opener
 - images and the first page of PDFs show under their link
     - needs [snacks.nvim](https://github.com/folke/snacks.nvim) images, a terminal that can show them, e.g. Kitty, and `pdftoppm` for PDFs
-    - option `previews = false` turns them off
+    - `gvp` shows or hides them; option `previews = false` turns them off
 - a `new messages` line shows where the unread ones start
 - a message is marked read once the cursor passes its last line, or once it was read aloud
 - more keys, for voice: [voice](voice.md)

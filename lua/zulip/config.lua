@@ -20,7 +20,7 @@ return {
     n_shown = 100,
     --- Whether a message is marked read once the cursor reaches its last line.
     mark_read = true,
-    --- Whether uploaded images and PDFs show inline.
+    --- Whether uploaded images and PDFs show inline; `gvp` in a conversation switches that.
     previews = true,
     --- Voice service (`docs/voice.md`). Commands run on this machine, or through `via` (e.g. `{ "ssh", "-p", "2222", "localhost" }`) when Neovim runs remotely.
     -- 🧑 "We should separate out the voice services and allow the NeoVim Zulip plugin to also use it."
@@ -123,6 +123,7 @@ return {
             check = "c",
             log = "L",
             device = "m",
+            previews = "p",
             switch_back = "T",
             next_unread = "n",
         },
