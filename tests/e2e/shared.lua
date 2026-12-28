@@ -41,7 +41,7 @@ local function play()
             end
             return event(key, e)
         end
-        -- a chunk stopped within `BLIP_MS` of its start (a sound of the app takes the line) and then started again was not heard the first time: so it is left out
+        -- a chunk stopped within `BLIP_MS` of its start (a sound of the app takes the line, or a jump follows at once) was not heard: left out when its other start is there
         local log = voice.log
         voice.log = function(fmt, code, ms, superseded, ...)
             if fmt == "player: exit code %d after %d ms%s" and superseded ~= "" and ms < BLIP_MS and #starts > 0 then starts[#starts].blip = true end
@@ -151,9 +151,9 @@ local function play()
     end
     quiet()
     local heard, last = {}, nil
+    local function same(a, b) return a and a.id == b.id and a.idx == b.idx end
     for i, c in ipairs(starts) do
-        local again = starts[i + 1]
-        if c.blip and again and again.id == c.id and again.idx == c.idx then goto continue end
+        if c.blip and (same(starts[i - 1], c) or same(starts[i + 1], c)) then goto continue end
         if last and last.id == c.id and last.idx + 1 == c.idx then heard[#heard] = heard[#heard] .. " " .. c.text else heard[#heard + 1] = alias(c.id) .. ": " .. c.text end
         last = c
         ::continue::
