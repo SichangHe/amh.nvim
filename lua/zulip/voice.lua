@@ -61,7 +61,7 @@ function M._speech_text(text)
 end
 
 --- The core's chunking of a message (`msg_chunks`, `core/src/chunk.rs`): one implementation for this plugin, the web app and the relay's pre-render.
---- `content` is the message's Markdown (its `[task]` title line and `[switch: ...]` lines are not text); local speech splits the first chunk short.
+--- `content` is the message's Markdown (its `[task]` title line and `[switch: ...]` lines are not text); the first chunk is split short, so that its speech is made soon.
 --- Returns `{ blocks, chunks, block_of, footers }`: `blocks`, each `{ kind = "p"|"li"|"h"|"code"|"table"|"att", text, first, last, quote }` with its 1-based line range in `content`;
 --- `chunks`, the strings to say in order (a chunk that ends a paragraph, bullet or heading ends with U+2029: the speech engine adds a pause there);
 --- `block_of`, the index in `blocks` of each chunk; `footers`, `{ first, last }` line ranges of the pending-item footers (never spoken).
@@ -74,7 +74,7 @@ local function ask(text, flags)
     return ffi.string(lib.msg_out(), n)
 end
 function M.message(content)
-    local flags = FLAG_CONTENT + (require("zulip.local_tts").enabled() and FLAG_FIRST_SHORT or 0)
+    local flags = FLAG_CONTENT + FLAG_FIRST_SHORT
     local key = flags .. content
     local cached = messages_cache[key]
     if cached then

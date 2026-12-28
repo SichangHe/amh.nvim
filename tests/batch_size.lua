@@ -1,6 +1,6 @@
 -- How many chunks go into one speech request (DESIGN migration step 6, item 2): the voice core's (`pace_batch`, `pace.rs`), the web's numbers: the service takes up to
 -- 12 chunks and 900 characters, local speech 3, and 1 for the chunk played at once. nvim had its own 6 for the service (no character cap) and 3/1 for local speech.
--- 2026-12-19: the cold-start split is the core's too (`pace_first`, the web's rule): the chunk the human waits for goes alone, the rest of the batch right behind.
+-- 2026-12-19: the cold-start split is the core's too (`pace_first`, the web's rule): the chunk the human waits for goes alone, then the second chunk alone, then the rest of the batch.
 -- `nvim --headless -u NONE -l tests/batch_size.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
@@ -24,7 +24,7 @@ local function first_request(content)
     player.read(buf, "k" .. vim.uv.hrtime(), { { id = math.random(1, 1e9), sender_id = 2, sender_full_name = "P2", timestamp = 0, content = content, flags = { "read" } } }, 0, function() end)
     vim.wait(500, function() return #asked > 0 end, 10)
     player.stop()
-    return asked[1], asked[2]
+    return asked[1], asked[2], asked[3]
 end
 local function paragraphs(n, words)
     local out = {}
@@ -33,13 +33,14 @@ local function paragraphs(n, words)
 end
 
 config.voice.local_tts = nil
-local r, rest = first_request(paragraphs(20, 1))
+local r, second, rest = first_request(paragraphs(20, 1))
 check("service, cold start: the waited-for chunk alone", r and { r.n, r.idx }, { 1, 0 })
-check("service, short chunks: the rest of 12 right behind", rest and { rest.n, rest.idx }, { 11, 1 })
+check("the second chunk alone too: the first is short and soon over", second and { second.n, second.idx, second.ahead }, { 1, 1, true })
+check("service, short chunks: the rest of 12 right behind", rest and { rest.n, rest.idx }, { 10, 2 })
 -- 🧑 2026-12-22 after "next message" the loading sound played ~16 s (relay queued=15538ms): the look-ahead raced the chunk waited for to the relay and was rendered first
 check("the chunk waited for is no look-ahead; the rest is", { r and r.ahead or false, rest and rest.ahead }, { false, true })
-r, rest = first_request(paragraphs(20, 60))
-check("service, long chunks: at most 900 characters (at least one chunk)", rest ~= nil and rest.n >= 1 and rest.n < 6 and rest.chars <= 900, true)
+r, second, rest = first_request(paragraphs(20, 60))
+check("service, long chunks: at most 900 characters (at least one chunk)", r.n + second.n + (rest and rest.n or 0) < 6 and r.chars + second.chars + (rest and rest.chars or 0) <= 900, true)
 
 -- 🧑 2026-12-19 "takes forever to. Play a play playback": the reading reaches a chunk that the look-ahead request holds: it is asked for alone, not waited for with the rest
 do
@@ -50,18 +51,18 @@ do
     voice.fetch = function(b, cb) b.bytes = "x"; cb() end
     local buf = vim.api.nvim_create_buf(false, true)
     player.read(buf, "join", { { id = 77, sender_id = 2, sender_full_name = "P2", timestamp = 0, content = paragraphs(6, 1), flags = { "read" } } }, 0, function() end)
-    vim.wait(500, function() return #asked >= 2 end, 10)
+    vim.wait(500, function() return #asked >= 3 end, 10)
     config.voice.play_cmd = { "true" }   -- the first chunk is over at once
     answers[1].cb(nil, { id = "b0", firstIdx = 0, texts = answers[1].texts, offsetsMs = { 0 }, durationMs = 50 })
-    vim.wait(4000, function() return #asked >= 3 end, 10)
-    check("a chunk waited for inside the look-ahead is asked for alone", asked[3] and { asked[3].n, asked[3].idx, asked[3].ahead }, { 1, 1, false })
+    vim.wait(4000, function() return #asked >= 4 end, 10)
+    check("a chunk waited for inside the look-ahead is asked for alone", asked[4] and { asked[4].n, asked[4].idx, asked[4].ahead }, { 1, 1, false })
     player.stop()
     voice.tts, voice.fetch, config.voice.play_cmd = tts, fetch, { "sleep", "30" }
 end
 
 config.voice.local_tts = { vim.fn.getcwd() .. "/tests/fake/wtts" }
-r, rest = first_request(paragraphs(20, 1))
+r, second, rest = first_request(paragraphs(20, 1))
 check("local speech: the chunk played at once alone", r and r.n, 1)
-check("local speech: the rest of its 3 right behind", rest and { rest.n, rest.idx }, { 2, 1 })
+check("local speech: the rest of its 3 right behind, one by one", second and rest and { second.n, second.idx, rest.n, rest.idx }, { 1, 1, 1, 2 })
 
 os.exit(failures == 0 and 0 or 1)

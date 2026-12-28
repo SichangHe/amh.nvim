@@ -23,7 +23,7 @@ check("chunks are the speech of the spoken blocks; block_of points into blocks",
 local with_footer = "Done the work.\n\npending item created:\n- Fix the thing\n- Another thing\n\nSee you."
 check("pending-item footers are not read", said(with_footer), { "Done the work.", "See you." })
 check("footer ranges", { voice.message(with_footer).footers, voice.footer_ranges({ "a", "pending items resolved:", "- x", "b", "Pending item deleted:", "pending thing" }) }, { { { first = 3, last = 5 } }, { { first = 2, last = 3 }, { first = 5, last = 5 } } })
-check("long paragraph splits", #voice.message(("Word word word. "):rep(40)).chunks, 3)
+check("long paragraph splits, its first chunk short", #voice.message(("Word word word. "):rep(40)).chunks, 4)
 do -- 🧑 "give me some room to think after each question": a paragraph or bullet's last chunk ends with U+2029, the wtts and service pause marker
     local chunks = voice.message("Intro line.\n\n- first bullet?\n- " .. ("Word word word. "):rep(40)).chunks
     check("paragraph ends", vim.tbl_map(function(c) return c:sub(-3) == mark end, chunks), { true, true, false, false, true })

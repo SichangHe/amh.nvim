@@ -526,7 +526,7 @@ local function get_bundle(item, idx, on_done, now)
         -- 🧑 2026-12-19 "Sometimes the web app takes forever to. Play a play playback." (web reports 2026-12-22 19:01, 19:26): the chunk waited for sat in a look-ahead
         -- request, which answers only when all its chunks are made. It is asked for alone as well (once), the relay renders it first, and the first answer plays.
         -- Local speech has one engine and no priorities: its jobs of at most 3 chunks go on as they are.
-        if now and flight.ahead and flight.to > flight.from and not require("zulip.local_tts").enabled() then
+        if now and flight.ahead and not require("zulip.local_tts").enabled() then
             local answered, failed = false, 0
             local function once(err, got)
                 if err then failed = failed + 1 end
@@ -552,10 +552,12 @@ local function get_bundle(item, idx, on_done, now)
     local mode = require("zulip.local_tts").enabled() and 2 or 0
     local line = table.concat(lens, " ")
     local n = math.max(1, core.lib().pace_batch(line, #line, mode))
-    local first = math.max(1, core.lib().pace_first(n, now and 1 or 0))
-    request(item, idx, first, { on_done }, now)
-    if first < n then
-        request(item, idx + first, n - first, {}, false)
+    local at = 0
+    while at < n do
+        local cold = at == 0 and now
+        local count = math.max(1, core.lib().pace_first(n - at, cold and 1 or idx + at == 1 and 2 or 0))
+        request(item, idx + at, count, at == 0 and { on_done } or {}, cold)
+        at = at + count
     end
 end
 

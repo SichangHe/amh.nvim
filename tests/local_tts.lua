@@ -53,7 +53,7 @@ local line = "It ran 63.7 vs. 68.4 FPS here. "
 -- (local speech is on here: the first chunk of seven sentences is split short, after two, by the core)
 check("long text splits at sentence ends only", vim.deep_equal(voice.message(line:rep(10)).chunks, { line:rep(2):sub(1, -2), line:rep(5):sub(1, -2), line:rep(3):sub(1, -2) .. "\u{2029}" }), vim.inspect(voice.message(line:rep(10)).chunks))
 check("block quote is read quote ... unquote", voice.message("> Be careful here.").chunks[1] == "quote: Be careful here. unquote\u{2029}", vim.inspect(voice.message("> Be careful here.")))
--- the first chunk of a play is short with local speech: its first sentence(s) up to ~80 characters (the core's `FIRST_SHORT`)
+-- the first chunk of a message is short: its first sentence(s) up to ~80 characters (the core's `FIRST_SHORT`)
 local long = "First one is short. Second one is a bit longer than the first. Third sentence goes past eighty characters for sure. Fourth."
 config.voice.local_tts = { vim.fn.getcwd() .. "/tests/fake/wtts" }
 local pc = voice.message(long)
@@ -64,7 +64,7 @@ check("short chunk is not split", #voice.message("Short one. Two.").chunks == 1)
 local one_long = "This first sentence is much longer than eighty characters, so it is the only thing said first, alone. Then more."
 check("a long first sentence is alone", voice.message(one_long).chunks[1] == "This first sentence is much longer than eighty characters, so it is the only thing said first, alone.", vim.inspect(voice.message(one_long).chunks))
 config.voice.local_tts = {}
-check("service chunks are left alone", #voice.message(long).chunks == 1)
+check("service speech splits it the same", vim.deep_equal(voice.message(long).chunks, pc.chunks))
 config.voice.local_tts = { vim.fn.getcwd() .. "/tests/fake/wtts" }
 local f = vim.fn.tempname()
 vim.fn.writefile({ "abc" }, f, "b")
