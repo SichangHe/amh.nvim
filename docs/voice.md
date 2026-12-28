@@ -35,7 +35,7 @@
     - failed or timed-out load: core retries with backoff (status `⚠ Retrying`), one notification per chunk
     - `paused` (human) vs `held` (dictation, `may_play` 0) kept in Lua; a step while paused/held stays pending (`moved`) until resume
 - a bundle plays in one `play_cmd` process started with `-ss` at the chunk's offset; a 100 ms ticker maps elapsed time to the chunk: crossing into the next one is a core `boundary`, else sentence highlight
-    - next bundle (or the next message's first) is fetched while one plays; with no pre-rendered bundle one `tts` request covers up to 6 chunks
+    - next bundle (or the next message's first) is fetched while one plays; with no pre-rendered bundle the core decides the requests (`pace_first`, `pace_batch`): the chunk waited for alone, the second chunk of a message alone (the first is split short, about 5 s of sound), then up to 12 chunks and 900 characters (local speech 3 chunks)
 - message end calls `mark(id)`, which marks it and earlier unread messages read (forward only)
 - `autoplay`: unread messages of others, queued once per message id; ignored while dictating
 - position and next target are the voice core's (`nav.lua`, core `nav.rs`): the player reports a chunk started (`S`), heard to its end (`E`), its progress (`P`), paused (`Z`), the reading ran out (`Q`) or stopped (`H`); skips, "previous/latest message", restart, resume and autoplay ask the core (`conversation.lua` `carry_out` plays its answer). Quick presses within the core's 350 ms debounce move the target only; the last one plays
