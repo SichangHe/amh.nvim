@@ -58,6 +58,8 @@ function M.events(src, ev, pred)
 end
 --- Texts spoken (given to the speech engine) since entry number `since` of the timeline.
 function M.spoken(since) return vim.tbl_map(function(e) return e.text end, vim.list_slice(M.events("wtts", "spoken"), (since or 0) + 1)) end
+--- How often a switch to `name` was announced: its name said alone.
+function M.announced(name, since) return #vim.tbl_filter(function(t) return t == name end, M.spoken(since)) end
 --- Whether a line of the plugin's own log (what `:ZulipVoiceLog` sends) matches the Lua pattern `pat`.
 function M.log_has(pat)
     return vim.iter(require("zulip.voice").log_lines()):any(function(l) return l:find(pat) ~= nil end)

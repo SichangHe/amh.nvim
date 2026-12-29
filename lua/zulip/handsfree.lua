@@ -182,9 +182,9 @@ end
 -- the core now believes nothing plays: the next poll that sees the reading play reports it as a start (else a chunk the core paused and played again between
 -- two polls looked unchanged, the core's `Play` was never answered and the reading went on unknown to it: voice core sim `fuzz_polling_shell`)
 function act.pause() was_playing = false if player.run and not player.paused() then player.toggle_pause() end end
-local function now_on(name) -- "Now on X": the topic without its channel
-    return "Now on " .. ((name:match("([^>]*)$") or name):gsub("^%s+", ""):gsub("[_>]", " "))
-end
+-- A switch says the agent's name and nothing else: every word more delays the reading.
+--- What is said at a switch: the topic without its channel.
+local function spoken_name(name) return ((name:match("([^>]*)$") or name):gsub("^%s+", ""):gsub("[_>]", " ")) end
 local last_sound, stopped_sound   -- ids: the sound the core asked for last, and the one it stopped last
 function act.sound(a)
     last_sound = a.id
@@ -198,13 +198,13 @@ function act.sound(a)
         local topic = (a.urgent.topic:gsub("^urgent [>·] ", ""):gsub("[_>]", " "))
         return voice.play_earcon("notice", a.urgent.speak and function() voice.say("Urgent message from " .. topic, done) end or done)
     end
-    local text = a.announce and now_on(a.announce) or words(a.say)
+    local text = a.announce and spoken_name(a.announce) or words(a.say)
     if text == "" then return done() end
     -- An indicator sound must not vanish: speech that fails or times out (e.g. "Connection lost." with the voice service unreachable) becomes a tone, never silence
     voice.say(text, function(ok) if ok == false and stopped_sound ~= a.id then voice.log("voice core: %q could not be spoken: a tone instead", text); voice.play_earcon("notice", done) else done() end end, a.announce and function() M.step(TAG.announce_ready, a.announce) end)
 end
-function act.warm(a) -- the core's `Warm`: "Now on X" of the next and previous thread, made ahead
-    voice.warm_say(vim.tbl_map(now_on, a.names))
+function act.warm(a) -- the core's `Warm`: the names of the next and previous thread, made ahead
+    voice.warm_say(vim.tbl_map(spoken_name, a.names))
     -- and the first chunks of each one's first unread message (from the conversation's cache: no fetch), through local wtts, one at a time behind everything asked for
     local conv, api = require("zulip.conversation"), require("zulip.api")
     for _, name in ipairs(a.names) do
@@ -498,7 +498,7 @@ function M.urgent(topic)
     M.step(TAG.urgent, topic)
 end
 
---- Every sound is the core's and shells only play them: a sound the plugin wants (`cue`: a tone by name, `announce`: "Now on X",
+--- Every sound is the core's and shells only play them: a sound the plugin wants (`cue`: a tone by name, `announce`: the agent's name,
 --- a problem by name, said as a sentence by the core) is an event of the core, which queues it behind what plays, pauses the reading around it, drops it while the human is in a session
 --- and cuts it for speech or a control word. They return false when the core library is older than that (`vs_owns_sounds`): the caller then plays at once, as before.
 local function owns(symbol)

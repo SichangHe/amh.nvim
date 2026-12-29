@@ -362,7 +362,7 @@ function M.decide_playback(buf, conversation, unread_others)
     local bits = (config.voice.autoplay and 1 or 0) + ((voice.session or hf.reply) and 2 or 0) + ((run and run.buf == buf) and 4 or 0) + (#unread_others > 0 and 8 or 0)
     local what = require("zulip.core").lib().app_after_switch(bits)
     -- 2 and 3: a reading cut off here earlier (the core's "C", even in a message already read) goes on first; else the unread through `player.autoplay`,
-    -- which waits for the sound queue (a direct start cut the "Now on NAME" of a switch command: e2e relay_*_local_voice)
+    -- which waits for the sound queue (a direct start cut the agent's name after a switch command: e2e relay_*_local_voice)
     if what == 1 then
         player.continue()
     elseif what == 2 then
@@ -1129,7 +1129,7 @@ end
 M.current, M.previous = nil, nil
 
 M.ctxs = {}   -- conversation key -> its hands-free context (compose buffer, stepping)
-M.announce = {}   -- conversation key -> the next decision (see `decide_playback`) follows a "Now on NAME" said at the open
+M.announce = {}   -- conversation key -> the next decision (see `decide_playback`) follows the agent's name said at the open
 M.resume_on_load = {}   -- conversation key -> the next load (from an open) may continue a reading cut off there
 --- THE conversation the human is on. The display, the playback and the reply target all read it (`M.current`; the hands-free context is `M.context()`), and this is the only
 --- place that changes it, for every way of getting there (an open, `:b`, a picker, a window). It is atomic: the previous one is remembered, and
@@ -1369,7 +1369,7 @@ function M.open(conversation)
     M.announce[conversation.key] = M.announce[conversation.key] and hf.on and not voice.session and not hf.reply
     if M.announce[conversation.key] then
         local name = conversation.topic or conversation.name
-        if not hf.announce(name) then voice.say("Now on " .. name) end
+        if not hf.announce(name) then voice.say((name:gsub("_", " "))) end
     end
     if cached and api.account then
         local started = vim.uv.hrtime()

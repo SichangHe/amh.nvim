@@ -95,7 +95,7 @@ local stop_sound = hf.act.stop_sound
 hf.act.stop_sound = function(...) stops = stops + 1 return stop_sound(...) end
 local say = voice.say
 voice.say = function() end   -- a prompt that goes on
-hf.step(22, "bridge")   -- "Now on bridge"
+hf.step(22, "bridge")   -- "bridge" is said
 wait(100)
 err("\nspeech: start 46.000\n")
 ck("speech stops the prompt", wait(1000, function() return stops > 0 end), steps)

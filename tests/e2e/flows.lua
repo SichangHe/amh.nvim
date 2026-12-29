@@ -618,10 +618,10 @@ function S.command_flow(e2e)
         return n
     end
     run("switch next", "switch to beta", function() return topic() == "beta" end)
-    e2e.wait("beta is announced", function() return said():find("Now on beta", 1, true) ~= nil end)
+    e2e.wait("beta is announced", function() return e2e.announced("beta") > 0 end)
     e2e.wait("beta is read", function() return first_after(speech_starts(e2e), e2e.now() - 3000) ~= nil end)
     run("switch back", "switch back to alpha", function() return topic() == "alpha" end)
-    e2e.wait("alpha is announced", function() return said():find("Now on alpha", 1, true) ~= nil end)
+    e2e.wait("alpha is announced", function() return e2e.announced("alpha") > 0 end)
     local n = run("pause", "pause is spoken", function() return said():find("paused", 1, true) ~= nil end)
     vim.wait(2500)
     local t_pause = e2e.events("wtts", "spoken", function(e) return e.text == "paused" end)[1].at
@@ -956,7 +956,7 @@ local function relay_down(e2e, mode)
     local n, t_cmd = #e2e.events("wtts", "spoken"), e2e.now()
     w.command("switch next")
     e2e.wait("switched to beta", function() return conv.current.topic == "beta" end, 2000)
-    e2e.wait("the new thread is announced by local wtts", function() return table.concat(e2e.spoken(n), " "):find("Now on beta", 1, true) ~= nil end, 2000)
+    e2e.wait("the new thread is announced by local wtts", function() return e2e.announced("beta", n) > 0 end, 2000)
     -- the prompt is spoken (made) before it plays: wait for its play, do not read the timeline the moment it was made (the play starts ~40 ms later)
     local function told_now() return e2e.events("play", "play_start", function(e) return e.rate == 24000 and e.at > t_cmd end)[1] end
     e2e.wait("the prompt plays", function() return told_now() ~= nil end, math.max(0, 2000 - (e2e.now() - t_cmd)) + 50)
@@ -1049,7 +1049,7 @@ function S.no_player_program(e2e)
 end
 
 function S.loading_sound_after_switch(e2e)
-    -- message chunks are slow to make; prompts ("Now on beta") are not: a prompt that waits for its speech holds the core's line, and no waiting sound plays meanwhile
+    -- message chunks are slow to make; prompts (the name "beta") are not: a prompt that waits for its speech holds the core's line, and no waiting sound plays meanwhile
     -- (a limit of the core's queue, not of this shell)
     vim.env.E2E_TTS_DELAY_MS, vim.env.E2E_TTS_SLOW_MATCH = "1500", "Paragraph"
     local w = e2e.start({ ms_per_char = 25, seed = function(w)
@@ -1123,7 +1123,7 @@ function S.urgent_thread_opens_the_agent_thread(e2e)
     end, 5000)
     vim.wait(2000)
     local said = table.concat(e2e.spoken(), " | ")   -- the urgent notice itself ("Urgent message from beta") may play: only the announcement is checked
-    e2e.ck("the agent's thread is announced, not the urgent one", said:find("Now on beta", 1, true) ~= nil and not said:lower():find("now on urgent", 1, true), said)
+    e2e.ck("the agent's thread is announced, not the urgent one", e2e.announced("beta") == 1 and not vim.iter(e2e.spoken()):any(function(t) return vim.startswith(t:lower(), "urgent ·") end), said)
 end
 
 --- "previous message" after the reading of a 3-chunk message ran out: it must read it again. It once only said its prompt and read nothing
@@ -1280,12 +1280,12 @@ function S.switch_says_where_before_it_loads(e2e)
     voice.play_loading = function(done) loops, playing = loops + 1, true return real(function(...) playing = false return done(...) end) end
     w.hold("beta")
     conv.open(vim.iter(require("zulip.sidebar").rows):find(function(r) return r.topic == "beta" end))
-    local function said() return select(2, table.concat(e2e.spoken(), " | "):gsub("Now on beta", "")) end
+    local function said() return e2e.announced("beta") end
     e2e.wait("beta is announced while it loads", function() return said() == 1 end, 1500)
     e2e.wait("then the waiting sound plays", function() return playing end, 4000)
     e2e.ck("nothing of beta is shown yet", conv.shown[conv.bufs[conv.current.key]] == nil)
     w.hold()
-    e2e.wait("beta is read", function() return table.concat(e2e.spoken(), " | "):find("beta", (table.concat(e2e.spoken(), " | "):find("Now on beta", 1, true)) + 11, true) ~= nil end, 4000)
+    e2e.wait("beta is read", function() return vim.iter(e2e.spoken()):any(function(t) return t ~= "beta" and t:find("beta", 1, true) ~= nil end) end, 4000)
     e2e.wait("the waiting sound ends", function() return not playing end, 2000)
     vim.wait(1000)
     e2e.ck("announced once", said() == 1, e2e.spoken())
@@ -1316,7 +1316,7 @@ function S.history_wait_follows_voice_control(e2e)
     e2e.ck("voice control off: silent", not hf.on and not playing)
     local n = #e2e.spoken()
     hf.toggle(conv.context())
-    e2e.wait("on again: announced", function() return table.concat(e2e.spoken(), " | ", n + 1):find("Now on beta", 1, true) ~= nil end, 4000)
+    e2e.wait("on again: announced", function() return e2e.announced("beta", n) > 0 end, 4000)
     e2e.wait("and the waiting sound plays", function() return playing end, 5000)
     w.hold()
     e2e.wait("loaded: silent", function() return not playing end, 3000)

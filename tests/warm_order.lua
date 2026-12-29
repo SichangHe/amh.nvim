@@ -38,12 +38,12 @@ vim.wait(600, function() return false end)   -- the poll sees beta
 conv.current = { key = "gamma", name = "gamma", n_unread = 0 }
 vim.wait(1500, function() return #chunks > 0 end, 20)
 -- first the top of the list; a core that knows the thread shown at start (beta, `here`, a newer core) warms the thread left after it
-check("warm renders 'Now on' of the top of the list that is not gamma", { said[1] }, { "Now on alpha" })
+check("warm renders the name of the top of the list that is not gamma", { said[1] }, { "alpha" })
 check("warm renders the first chunks of the first unread message from others", { chunks[1] }, { 11 })
 local first = #said
 conv.current = { key = "delta", name = "delta", n_unread = 0 }
 vim.wait(1500, function() return #said > first end, 20)
-check("then the top and the thread left", vim.list_slice(said, first + 1), { "Now on alpha", "Now on gamma" })
+check("then the top and the thread left", vim.list_slice(said, first + 1), { "alpha", "gamma" })
 -- "switch next" from gamma (the old order would pick delta, the one after it): the same thread the core warmed first
 conv.current = { key = "gamma", name = "gamma", n_unread = 0 }
 vim.wait(600, function() return false end)
