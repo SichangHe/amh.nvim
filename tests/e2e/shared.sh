@@ -8,6 +8,7 @@ if [ -z "$ZULIP_VOICE_CORE_LIB" ]; then
     nvim --headless -u NONE --cmd 'set rtp+=.' -c 'lua require("zulip.core").lib()' -c qa || { echo "cannot get the voice core library"; exit 1; }
 fi
 list() { nvim --headless -u NONE -l tests/e2e/shared.lua "$1" 2>&1 </dev/null; }
+defaults=$(list --defaults) || { printf "%s\n" "$defaults"; exit 1; }
 KNOWN=" $(list --known) "; export KNOWN
 names=${*:-$(list --list)}
 [ -n "$names" ] || { echo "no scenarios"; exit 1; }

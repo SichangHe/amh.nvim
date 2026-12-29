@@ -10,6 +10,16 @@ if name == "--list" or name == "--known" then
     print(table.concat(vim.tbl_map(function(s) return s.name end, picked), " "))
     os.exit(0)
 end
+if name == "--defaults" then   -- the plugin's defaults against those both apps must share; a change needs both apps
+    vim.opt.rtp:prepend(vim.fn.getcwd())
+    local path, bad = dir .. "/defaults.json", false
+    if not vim.uv.fs_stat(path) then print("no shared defaults at this commit") os.exit(0) end
+    for k, want in pairs(vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))) do
+        local got = require("zulip.config").voice_defaults[k]
+        if got ~= want then bad = true print(("FAIL default %s is %s here, %s in the web app (agent_manager zulip-voice/shared-tests/defaults.json)"):format(k, tostring(got), tostring(want))) end
+    end
+    os.exit(bad and 1 or 0)
+end
 local s = vim.iter(list):find(function(x) return x.name == name end)
 if not s then print("FAIL unknown scenario " .. tostring(name)) os.exit(2) end
 local e2e = require("lib")
