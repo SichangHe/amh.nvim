@@ -16,6 +16,7 @@ before you push: every open Neovim takes `main` within minutes
 
 before you change the voice core's functions
 - LuaJIT ignores a second `ffi.cdef` of a function with another signature, without an error: after an update in place the old signature stays (tried Dec 29)
+    - a new function may stay undeclared too, when the new core was loaded before the plugin commit that declares it (read in `core_refresh`, not tried): call it only behind `pcall`, with the old one as fallback
     - a changed signature gets a new function name; a new `ABI` number alone does not help a Neovim that is running
 
 before you start a process or read its output
