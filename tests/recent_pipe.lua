@@ -92,33 +92,38 @@ config.voice.recent_input, hf.on = INPUT("/nonexistent"), true
 run(8000)
 ck("a failing ffmpeg: told once, no more than 4 starts", told == 1 and count("recording segments of") == 4, lines)
 hf.on = false
--- a reload: a recorder that hangs is ended too, though no later tick knows it
-local silent = recent.pipe()
-config.voice.recent_input = { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", silent }
-run(6000)
-hf.on, recent.KILL_S = true, 3
-local function alive(what) return vim.iter(require("zulip.guard").processes()):any(function(p) return p.command:find(what, 1, true) and not p.command:find("kill -0", 1, true) end) end
-ck("the recorder waits for sound", run(5000, function() return alive(silent) end))
-run(6000)   -- hangs for longer than KILL_S before the reload already
-recent.shutdown()
-ck("KILL_S counts from the reload", not vim.wait(2000, function() return not alive(silent) end, 100))
-ck("a reload ends a hung recorder", vim.wait(8000, function() return not alive(silent) end, 100))
--- one that is slow to end and still finishes segments is not ended, and all of them are kept: a stand-in for ffmpeg that takes 8 s after the signal
-vim.wait(1500)
-local bin = vim.fn.tempname()
+-- a reload, with stand-ins for ffmpeg: a real one that waits on a pipe ends at the first signal on a Mac, and only on Linux hangs as one on a lost microphone does
+local bin, path = vim.fn.tempname(), vim.env.PATH
 vim.fn.mkdir(bin, "p")
-vim.fn.writefile({ "#!/bin/sh", "for last; do case $prev in -segment_list) list=$last ;; esac; prev=$last; done", "base=${last%-%05d.m4a}; n=0; left=1000; trap 'left=8' INT",
-    "while [ $left -gt 0 ]; do sleep 1; f=$base-$(printf %05d $n).m4a; echo sound >$f; echo \"${f##*/},$n.0,$((n + 1)).0\" >>$list; n=$((n + 1)); left=$((left - 1)); done" }, bin .. "/ffmpeg")
-vim.fn.setfperm(bin .. "/ffmpeg", "rwxr-xr-x")
-local path = vim.env.PATH
+local function stand_in(lines)
+    vim.fn.writefile(vim.list_extend({ "#!/bin/sh" }, lines), bin .. "/ffmpeg")
+    vim.fn.setfperm(bin .. "/ffmpeg", "rwxr-xr-x")
+end
+local function alive() return vim.iter(require("zulip.guard").processes()):any(function(p) return p.command:find(bin .. "/ffmpeg", 1, true) and not p.command:find("kill -0", 1, true) end) end
+run(3000)
 vim.env.PATH = bin .. ":" .. path
+-- one that hangs is ended, though no later tick knows it
+stand_in({ "trap '' INT TERM", "while :; do sleep 1; done" })
+local stall = recent.STALL_SEGMENTS
+hf.on, recent.KILL_S, recent.STALL_SEGMENTS = true, 3, 1000   -- else `watch` ends it before the reload
+ck("the hung recorder runs", run(5000, alive))
+run(6000)   -- it hangs for longer than KILL_S before the reload already
+ck("it still runs at the reload", alive())
+recent.STALL_SEGMENTS = stall
+recent.shutdown()
+ck("KILL_S counts from the reload", not vim.wait(2000, function() return not alive() end, 100))
+ck("a reload ends a hung recorder", vim.wait(8000, function() return not alive() end, 100))
+vim.wait(1500)
+-- one that is slow to end and still finishes segments is not ended, and all of them are kept: it takes 8 s after the signal
+stand_in({ "for last; do case $prev in -segment_list) list=$last ;; esac; prev=$last; done", "base=${last%-%05d.m4a}; n=0; left=1000; trap 'left=8' INT",
+    "while [ $left -gt 0 ]; do sleep 1; f=$base-$(printf %05d $n).m4a; echo sound >$f; echo \"${f##*/},$n.0,$((n + 1)).0\" >>$list; n=$((n + 1)); left=$((left - 1)); done" })
 hf.on = true
 local before = #recent.segments()
-ck("the stand-in records", run(6000, function() return #recent.segments() >= before + 2 end), recent.segments())
+ck("the slow recorder records", run(6000, function() return #recent.segments() >= before + 2 end), recent.segments())
 local at = #recent.segments()
 recent.shutdown()
-ck("a recorder that still finishes segments is not ended", not vim.wait(6000, function() return not alive(bin) end, 100))
-ck("it ends by itself", vim.wait(8000, function() return not alive(bin) end, 100))
+ck("a recorder that still finishes segments is not ended", not vim.wait(6000, function() return not alive() end, 100))
+ck("it ends by itself", vim.wait(8000, function() return not alive() end, 100))
 vim.wait(500)
 ck("and loses nothing", #recent.segments() >= at + 7, { at, #recent.segments() })
 vim.env.PATH = path
