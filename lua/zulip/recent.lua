@@ -321,15 +321,34 @@ function M.stop_watch()
     if timer then timer:stop() timer:close() timer = nil end
 end
 
---- At a reload and when Neovim ends. A recorder that waits for a microphone that is gone ignores SIGINT, and after a reload nobody knows it any more:
---- it kept running for hours. `KILL_MS` leaves a sound one the time to close its segment, as `finish` does.
-M.KILL_MS = 10000
+--- At a reload and when Neovim ends. A sound recorder closes its segment and ends on SIGINT. One that waits for a microphone that is gone ignores it, and after
+--- a reload nobody knows it any more: it kept running for hours. So it is watched on here, and killed `KILL_S` after the reload at the earliest, and only when it
+--- has finished no segment for `STALL_SEGMENTS` segments: one that is slow, or still records, ends by itself and loses nothing. The seconds are counted
+--- by the timer, so a sleep of the computer is none.
+M.KILL_S = 10
 function M.shutdown()
     M.stop_watch()
     if not job then return end
-    local old = job
+    local old, r = job, run
     old:kill(2)
-    vim.defer_fn(function() if job == old then old:kill(9) end end, M.KILL_MS)   -- `job` is empty once it has ended
+    local function finished()   -- segments in ffmpeg's list
+        local ok, lines = pcall(vim.fn.readfile, r.list)
+        return ok and #lines or 0
+    end
+    local asked_s, n, quiet_s = 0, r.seen, (now_ms() - (r.grew or r.t0)) / 1000
+    local t = vim.uv.new_timer()
+    t:start(1000, 1000, vim.schedule_wrap(function()
+        if t:is_closing() then return end
+        if job ~= old then return t:close() end   -- it has ended
+        asked_s, quiet_s = asked_s + 1, quiet_s + 1
+        local now = finished()
+        if now > n then n, quiet_s = now, 0 end
+        if asked_s >= M.KILL_S and quiet_s > M.STALL_SEGMENTS * M.SEGMENT_S then
+            t:close()
+            log("recent: the recorder of before the reload hangs, ending it")
+            old:kill(9)
+        end
+    end))
 end
 
 return M

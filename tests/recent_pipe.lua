@@ -92,16 +92,36 @@ config.voice.recent_input, hf.on = INPUT("/nonexistent"), true
 run(8000)
 ck("a failing ffmpeg: told once, no more than 4 starts", told == 1 and count("recording segments of") == 4, lines)
 hf.on = false
--- a reload: a recorder that waits for sound and ignores SIGINT is ended too, though no later tick knows it
+-- a reload: a recorder that hangs is ended too, though no later tick knows it
 local silent = recent.pipe()
-config.voice.recent_input, hf.on = { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", silent }, true
-hf.on = false run(6000)
-recent.KILL_MS, hf.on = 1500, true
-local function alive() return vim.iter(require("zulip.guard").processes()):any(function(p) return p.command:find(silent, 1, true) and p.command:find("^ffmpeg") end) end
-ck("the recorder waits for sound", run(5000, alive))
+config.voice.recent_input = { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", silent }
+run(6000)
+hf.on, recent.KILL_S = true, 3
+local function alive(what) return vim.iter(require("zulip.guard").processes()):any(function(p) return p.command:find(what, 1, true) and not p.command:find("kill -0", 1, true) end) end
+ck("the recorder waits for sound", run(5000, function() return alive(silent) end))
+run(6000)   -- hangs for longer than KILL_S before the reload already
 recent.shutdown()
-ck("it ignores the first signal, as a hung one does", not vim.wait(700, function() return not alive() end, 100))
-ck("a reload ends a hung recorder", vim.wait(5000, function() return not alive() end, 100))
+ck("KILL_S counts from the reload", not vim.wait(2000, function() return not alive(silent) end, 100))
+ck("a reload ends a hung recorder", vim.wait(8000, function() return not alive(silent) end, 100))
+-- one that is slow to end and still finishes segments is not ended, and all of them are kept: a stand-in for ffmpeg that takes 8 s after the signal
+vim.wait(1500)
+local bin = vim.fn.tempname()
+vim.fn.mkdir(bin, "p")
+vim.fn.writefile({ "#!/bin/sh", "for last; do case $prev in -segment_list) list=$last ;; esac; prev=$last; done", "base=${last%-%05d.m4a}; n=0; left=1000; trap 'left=8' INT",
+    "while [ $left -gt 0 ]; do sleep 1; f=$base-$(printf %05d $n).m4a; echo sound >$f; echo \"${f##*/},$n.0,$((n + 1)).0\" >>$list; n=$((n + 1)); left=$((left - 1)); done" }, bin .. "/ffmpeg")
+vim.fn.setfperm(bin .. "/ffmpeg", "rwxr-xr-x")
+local path = vim.env.PATH
+vim.env.PATH = bin .. ":" .. path
+hf.on = true
+local before = #recent.segments()
+ck("the stand-in records", run(6000, function() return #recent.segments() >= before + 2 end), recent.segments())
+local at = #recent.segments()
+recent.shutdown()
+ck("a recorder that still finishes segments is not ended", not vim.wait(6000, function() return not alive(bin) end, 100))
+ck("it ends by itself", vim.wait(8000, function() return not alive(bin) end, 100))
+vim.wait(500)
+ck("and loses nothing", #recent.segments() >= at + 7, { at, #recent.segments() })
+vim.env.PATH = path
 hf.on = false
 voice.log, vim.notify = vlog, notify
 if fails > 0 then print("FAILED " .. fails) os.exit(1) end
