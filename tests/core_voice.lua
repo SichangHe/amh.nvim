@@ -69,7 +69,12 @@ do
     local sounds = {}
     local real_earcon = voice.play_earcon
     voice.play_earcon = function(kind, then_do) sounds[#sounds + 1] = kind; if then_do then then_do() end end
-    kws(10, "ATTENTION"); settle()
+    kws(10, "ATTENTION")
+    local t0 = vim.uv.now()
+    -- the start sound waits for the end sound of the reply before, which can take longer than `settle` (on a Mac)
+    check("start word: its start sound", vim.wait(5000, function() return vim.tbl_contains(sounds, "ready") end, 10), true)
+    print(("start sound after %d ms"):format(vim.uv.now() - t0))
+    settle()
     local opened = #sounds
     partial(1.5, "Run the unit tests now. Tomato.")
     partial(1.5, "Run the unit tests now. Tomato.")
@@ -80,7 +85,7 @@ do
     local ends, starts = 0, 0
     for _, k in ipairs(after) do if k == "done" then ends = ends + 1 end if k == "ready" then starts = starts + 1 end end
     check("end word: at most one end sound", ends <= 1, true)
-    check("end word: no start sound after it", starts, 0)
+    check("end word: no start sound after it (" .. table.concat(sounds, " ") .. ")", starts, 0)
     check("end word: no session left open", hf.reply, nil)
     vim.wait(3000, function() return not hf.sound_busy() end, 20)
     voice.play_earcon = real_earcon

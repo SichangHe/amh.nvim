@@ -1367,7 +1367,7 @@ function S.remote_speech_runs_no_local_engine(e2e)
     e2e.ck("remembered", state.load().remote == true and not tts.enabled())
     vim.cmd("ZulipVoiceRemote off")
     e2e.wait("the engine is back", function() return engines() ~= "" end, 3000)
-    e2e.ck("remembered too", state.load().remote == false and tts.enabled())
+    e2e.ck("remembered too", not state.load().remote and tts.enabled())
 end
 
 --- The other half of the same wish: with a wstt that can listen without its model, `:ZulipVoiceRemote on` keeps only the keyword spotter here. Speech outside a mode is sent nowhere; the piece
