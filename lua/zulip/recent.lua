@@ -59,6 +59,8 @@ local function handle()
     return h
 end
 
+local stalls = 0   -- recordings in a row that ended without a finished segment
+
 --- A finished segment from ffmpeg's list: renamed to its UTC start, reported to the core, the oldest deleted as it says.
 local function keep(file, start, stop)
     local l, hh = lib(), handle()
@@ -84,7 +86,7 @@ local function collect(r)
     for i = r.seen + 1, #lines do
         local file, a, b = lines[i]:match("^([^,]+),([%d.]+),([%d.]+)$")
         if file then
-            r.seen = i
+            r.seen, r.grew, stalls = i, now_ms(), 0
             keep(file, r.t0 + math.floor(tonumber(a) * 1000), r.t0 + math.floor(tonumber(b) * 1000))
         end
     end
@@ -153,10 +155,16 @@ function M.tick()
     if run then collect(run) end
     if want and not job then
         start()
-    elseif job and (not want or run.source ~= M.source()) then   -- or another wstt has the microphone now: a new recording from that one
+    elseif job and (not want or run.source ~= M.source() or run.stalled or now_ms() - (run.grew or run.t0) > 2 * M.SEGMENT_S * 1000) then   -- or another wstt has the microphone now: a new recording from that one
+        -- 2026-12-29: ffmpeg waited for good for a microphone that was gone (AirPods put away), and nothing said so
+        if want and run.source == M.source() and not run.stalled then
+            run.stalled, stalls = true, stalls + 1
+            log("recent: no new segment for %d s, starting the recorder again", 2 * M.SEGMENT_S)
+            if stalls == 2 then vim.notify("zulip: recent voice is not being recorded; trying again", vim.log.levels.WARN) end
+        end
         job:kill(2)   -- SIGINT: ffmpeg closes the current segment, which is kept
         run.asked = (run.asked or 0) + 1
-        if run.source and run.asked > 3 then job:kill(9) end   -- still waiting for a wstt that never opened its end: nothing is recorded yet
+        if run.asked > 3 and (run.source or run.stalled) then job:kill(9) end   -- still waiting for sound that never comes: nothing more is recorded in it
     end
     if config.voice.recent ~= true and not job then
         if #segs > 0 then M.clear() end

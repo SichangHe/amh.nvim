@@ -49,6 +49,24 @@ voice.listener, hf.on = nil, false
 local ended = false
 run(6000, function() recent.flush(function() ended = true end) return ended end)
 ck("a recorder nobody writes to ends", ended, nil)
+-- the microphone goes away and sends nothing more (AirPods put away, 2026-12-29): the recorder is started again, the user told once, and it records when sound is back
+local lines, told, vlog, notify = {}, 0, voice.log, vim.notify
+voice.log = function(f, ...) lines[#lines + 1] = f:format(...) end
+vim.notify = function(m) if m:find("not being recorded") then told = told + 1 end end
+local function restarts() return #vim.tbl_filter(function(l) return l:find("starting the recorder again") end, lines) end
+local gone = recent.pipe()
+local hold = vim.system({ "sh", "-c", 'exec 3<>"$1"; sleep 60', "sh", gone })
+config.voice.recent_input, hf.on = { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", gone }, true
+ck("a silent microphone: started again, 3 times", run(30000, function() return restarts() >= 3 end), lines)
+ck("a silent microphone: the user is told once", told == 1, told)
+local w3 = writer(gone, 660)
+n = #recent.segments()
+ck("sound is back: it records again", run(20000, function() return #recent.segments() >= n + 2 end), lines)
+local before = restarts()
+run(3 * recent.SEGMENT_S * 1000)
+ck("a recorder that records is left alone", restarts() == before, lines)
+w3:kill(9) hold:kill(9) hf.on = false
+voice.log, vim.notify = vlog, notify
 if fails > 0 then print("FAILED " .. fails) os.exit(1) end
 print("recent_pipe ok")
 os.exit(0)
