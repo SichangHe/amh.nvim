@@ -3,6 +3,7 @@
 (authored by agents unless marked 🧑)
 
 above: [design](../design.md)
+- main started again with another history: a checkout that only followed main moves over by itself (`update.how`, `refs/amh/seen`); one with its own commits stays
 - `update`: every `update.check_minutes` (1) fast-forwards to origin/main when its CI passed, then calls `reload.at_once` (any time: reading position, voice control, open session, compose text and windows are carried; a changed voice core library (checked every minute, by content hash) is loaded under its own file name, else `:restart` is announced once)
     - a changed `core.lua` or a failed reload leaves the new code for the next restart
 - `reload`: loads new code in place when idle (no playback, dictation, open hands-free reply, unsent compose text; else retries every 30 s)

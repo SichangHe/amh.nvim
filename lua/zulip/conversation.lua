@@ -1061,7 +1061,7 @@ function M.upload(buf, path)
     end, 300)
 end
 
---- The task tag in `word`, such as `nvim_omnigent` in `[nvim_omnigent]` or `nvim_omnigent.md`, or `nil`.
+--- The task tag in `word`, such as `nvim_login` in `[nvim_login]` or `nvim_login.md`, or `nil`.
 function M.tag(word)
     return word:match("[%w_%-]+%.md") and word:match("([%w_%-]+)%.md") or word:match("^%W*([%w_%-]+)%W*$")
 end
@@ -1135,7 +1135,7 @@ M.resume_on_load = {}   -- conversation key -> the next load (from an open) may 
 --- THE conversation the human is on. The display, the playback and the reply target all read it (`M.current`; the hands-free context is `M.context()`), and this is the only
 --- place that changes it, for every way of getting there (an open, `:b`, a picker, a window). It is atomic: the previous one is remembered, and
 --- playback of any other buffer stops before anything of the new one starts (a held or half-loaded reading of the old thread used to stay `player.run`).
---- 🧑 2026-12-02 "After switching to the work consolidation thread the display showed it, but terminal_viz kept playing and replies still went to terminal_viz".
+--- 🧑 2026-12-02 "After switching to the kitchen cleanup thread the display showed it, but weather_viz kept playing and replies still went to weather_viz".
 function M.set_current(conversation)
     if M.current and M.current.key ~= conversation.key then
         M.previous = M.current

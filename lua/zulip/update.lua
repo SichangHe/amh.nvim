@@ -65,6 +65,15 @@ function M.core_refresh(done, no_download)
     end)
 end
 
+--- How to go to origin/main: `on_done(git arguments)`, nil when this checkout has commits of its own. `refs/amh/seen` keeps the newest main this checkout followed:
+--- when main was started again with another history, a checkout that has nothing but commits of the old main moves over by itself (`reset --keep` stops at local changes).
+function M.how(on_done)
+    git({ "merge-base", "--is-ancestor", "HEAD", "origin/main" }, function(ancestor)
+        if ancestor then return git({ "update-ref", "refs/amh/seen", "origin/main" }, function() on_done({ "merge", "--ff-only", "-q" }) end) end
+        git({ "merge-base", "--is-ancestor", "HEAD", "refs/amh/seen" }, function(followed) on_done(followed and { "reset", "--keep", "-q" } or nil) end)
+    end)
+end
+
 M.pending = nil   -- the commit fetched and taken, waiting for a restart
 
 --- Checks once; `manual` reports every outcome (`:ZulipUpdate`), the timer only reports an update.
@@ -75,6 +84,7 @@ function M.check(manual)
         git({ "rev-parse", "HEAD", "origin/main" }, function(_, out)
             local head, remote = unpack(vim.split(out, "\n"))
             if not remote or head == remote then
+                if remote then git({ "update-ref", "refs/amh/seen", remote }, function() end) end
                 if M.pending then return say("updated to " .. M.pending:sub(1, 7) .. "; restart Neovim to use it") end
                 return M.core_refresh(function(core_err, changed)
                     local reload = package.loaded["zulip.reload"]
@@ -97,13 +107,13 @@ function M.check(manual)
                     end
                 end)
             end
-            git({ "merge-base", "--is-ancestor", "HEAD", "origin/main" }, function(ancestor)
-                if not ancestor then return say("local commits not on origin/main: not updating", vim.log.levels.WARN) end
+            M.how(function(take)
+                if not take then return say("local commits not on origin/main: not updating", vim.log.levels.WARN) end
                 git({ "status", "--porcelain", "--untracked-files=no" }, function(_, dirty)
                     if dirty ~= "" then return say("local changes in the plugin: not updating", vim.log.levels.WARN) end
                     M.ci_green(remote, function(green, n)
                         if not green then return say(("new version %s not taken: its tests have not passed (%d check runs)"):format(remote:sub(1, 7), n)) end
-                        git({ "merge", "--ff-only", "-q", remote }, function(merged, _, merr)
+                        git(vim.list_extend(take, { remote }), function(merged, _, merr)
                             if not merged then return say("update failed: " .. merr, vim.log.levels.WARN) end
                             M.pending = remote
                             git({ "diff", "--name-only", head, remote }, function(_, files)

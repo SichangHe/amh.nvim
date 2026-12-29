@@ -86,7 +86,7 @@ return {
         --- `long_silence_s` of silence) to send it and resume; a pause with nothing said resumes after `empty_s`.
         start_word = "attention",
         end_word = "tomato",
-        --- Command mode, as in the web app: `command_word` then commands ("tornado, skip backward three", "tornado, switch to terminal").
+        --- Command mode, as in the web app: `command_word` then commands ("tornado, skip backward three", "tornado, switch to weather").
         --- A reply ending in `cancel_word` is discarded, as in the web app.
         command_word = "tornado",
         cancel_word = "potato",

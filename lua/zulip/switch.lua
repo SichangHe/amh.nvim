@@ -2,7 +2,7 @@
 -- 🧑 "we need to invoke the agents themselves. and there should be some external way. by searching through the agent. thread list"
 local M = {}
 
---- `text` in lower case without anything but letters and digits, so "terminal viz" equals `terminal_viz`.
+--- `text` in lower case without anything but letters and digits, so "weather viz" equals `weather_viz`.
 function M.squash(text)
     return (text:lower():gsub("[^%w]", ""))
 end
@@ -50,7 +50,7 @@ function M.matches(query, rows)
     local found = {}
     for i, row in ipairs(rows) do
         local s = score(query, row.topic or row.name)
-        if not s and row.name and row.topic then   -- "urgent paper writeup": the channel is part of what was said
+        if not s and row.name and row.topic then   -- "urgent garden plan": the channel is part of what was said
             s = score(query, (row.name:gsub("%s*>%s*", " ")))
         end
         if s then
@@ -67,7 +67,7 @@ function M.matches(query, rows)
         end
         return a.order < b.order
     end)
-    -- 🧑 "If I say switch to paper writeup, it shouldn't give me the option of urgent paper writeup, because otherwise I would just say urgent paper":
+    -- 🧑 "If I say switch to garden plan, it shouldn't give me the option of urgent garden plan, because otherwise I would just say urgent garden":
     -- a row of the urgent channel is a candidate only when "urgent" was said, or when nothing else matches
     local is_urgent = function(row) return (row.name or ""):lower():match("^urgent") ~= nil end
     if not query:lower():find("urgent", 1, true) and not query:find("紧急", 1, true) then

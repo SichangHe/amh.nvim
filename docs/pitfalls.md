@@ -26,6 +26,10 @@ before you start a process or read its output
 - `ffplay -ss` on a piped WAV stops after under 1 s and exits with 0: cut the WAV in Lua (`player.lua`), `-ss` only for other formats
 - `vim.fn.writefile` waits for the disk: pass `"S"` for anything written on the way to a sound or a redraw
 
+before you write a test or a comment
+- text of the user is private and this repository is public: test texts are made up, never taken from logs or recordings; quote only what is about this plugin
+    - Dec 29: dictated research had to be removed from tests
+
 before you change sending or saved files
 - a message sent through the Zulip API is unread for its own sender: set `read_by_sender = true` on every new way of sending
 - a new format of a saved file gets a new file name: older Neovims still run and write the old one without a lock (59ab9d6)

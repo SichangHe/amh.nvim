@@ -57,7 +57,7 @@ local function samples_of(wav)
 end
 local PCM16_MONO = "\1\0\1\0"
 --- A 32-bit float clip (what `wtts` writes) as 16-bit samples, held within full level (not a number: silence); any other clip as it is.
---- The guard, the lead-in and the fade below, and the joining, all work on 16-bit samples: on the float clips they did nothing (found 2026-12-23 by m1_terminal_viz.md on the M1's files).
+--- The guard, the lead-in and the fade below, and the joining, all work on 16-bit samples: on the float clips they did nothing (found 2026-12-23 by an agent on the M1's files).
 function M.to_16bit(wav)
     local f = wav.fmt
     local tag = u16(f, 1)

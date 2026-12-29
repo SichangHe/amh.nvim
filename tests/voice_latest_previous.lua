@@ -3,6 +3,7 @@ vim.opt.rtp:prepend(vim.fn.getcwd())
 local ok, core = pcall(require, "zulip.core")
 if not (ok and pcall(core.lib)) then print("voice_latest_previous skipped (no core library)") os.exit(0) end
 local conv, player = require("zulip.conversation"), require("zulip.player")
+require("zulip.config").voice.play_cmd = { "true" }   -- a player that is there on every machine
 local api = require("zulip.api")
 api.account = { user_id = 1 }
 api.request = function() end

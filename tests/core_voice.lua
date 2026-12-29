@@ -185,23 +185,23 @@ do
     voice.say = function(text, then_do) sounds[#sounds + 1] = text; if then_do then then_do() end end
     -- mid-speech in standby: words arrive (no transcript yet), the notice arrives, nothing sounds until the speech is over
     partial(0.5, "hello")
-    hf.urgent("terminal_viz")
+    hf.urgent("weather_viz")
     settle(500)
     check("urgent notice held while the human speaks", sounds, {})
     after_end()
     clock = clock + 2000; settle(1500)
-    check("urgent notice after the speech: beeps, then the topic", { sounds[#sounds - 1], sounds[#sounds] }, { "notice", "Urgent message from terminal viz" })
+    check("urgent notice after the speech: beeps, then the topic", { sounds[#sounds - 1], sounds[#sounds] }, { "notice", "Urgent message from weather viz" })
     -- mid-dictation: held until the dictation ends
     clock = clock + 31000   -- the core allows one urgent notice per 30 s
     sounds = {}
     voice.session = {}
     settle(500)
-    hf.urgent("paper_writeup")
+    hf.urgent("garden_plan")
     clock = clock + 2000; settle(1500)
     check("urgent notice held during dictation", sounds, {})
     voice.session = nil
     clock = clock + 2000; settle(1800)
-    check("urgent notice after the dictation", sounds, { "notice", "Urgent message from paper writeup" })
+    check("urgent notice after the dictation", sounds, { "notice", "Urgent message from garden plan" })
     voice.play_earcon, voice.say = real_earcon, real_say
 end
 -- 🧑 2026-12-03 "the new core cuts me off mid-dictation" (second take): voice control off and on again restarts the stream's utterance ids at 1; the core must not treat them as handled

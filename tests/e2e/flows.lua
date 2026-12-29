@@ -391,7 +391,7 @@ function S.reply_after_heard_reads_nothing(e2e)
     e2e.ck("nothing is read after the reply", #speech_starts(e2e) == heard, { spoken = e2e.spoken(), log = require("zulip.voice").log_lines() })
 end
 
---- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again." (log oak_dw_mgr_1002): the agent's message is cut mid-way by the start word, a second agent
+--- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again.": the agent's message is cut mid-way by the start word, a second agent
 --- message arrives during the dictation, the reply is sent. The reading goes on from the chunk cut off: the cut message is never read again from its start, nothing is spoken twice.
 function S.reply_cut_then_arrival_continues(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 4)) end })
@@ -433,7 +433,7 @@ function S.reply_cut_then_arrival_continues(e2e)
     e2e.ck("the arrived message is read", all:find("alpha two", 1, true) ~= nil, spoken)
 end
 
---- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again." (log oak_dw_mgr_1002, 23:13): the agent's last message was already read; a reading of it was
+--- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again.": the agent's last message was already read; a reading of it was
 --- started and cut at once in chunk 0; then the thread got something new to read that nothing played yet (here: autoplay off), so the reply's start word counts a reading
 --- to come back. The core's Play after the send must not resume that cut: nvim asked the core "C" (a cut goes on even in a read message) and read the read message
 --- again from its start; the Play is the autoplay rule "A" (the web's `navAsk('A')`, nvim's own arrival autoplay): a cut goes on only in an unread message.
@@ -1232,7 +1232,7 @@ function S.a_reply_takes_the_last_wording(e2e)
     e2e.ck("the reply is what the recognizer heard last", posts(e2e)[1].content == "Why do we want to paint the number of doors? We should have the window seat.", posts(e2e))
 end
 
--- `wstt` from 2026-12-26 runs no model in silence: after the segment it repeats its last live text as it is about every 0.8 s, with no empty text between. What it printed for made-up speech (oak_max_stt.md), with the
+-- `wstt` from 2026-12-26 runs no model in silence: after the segment it repeats its last live text as it is about every 0.8 s, with no empty text between. What it printed for made-up speech (a test by another agent), with the
 -- start word put before it: the reply goes out once, soon after the segment, without the end word.
 function S.silence_repeats_the_last_text(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 1), { unread = false }) end })

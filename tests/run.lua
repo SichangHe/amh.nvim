@@ -106,7 +106,7 @@ do -- offline outbox, as in the web app: a send with no connection is queued and
     conversation.outbox_flush()
     vim.wait(2000, function() return conversation.outbox_count() == 0 end)
     check("sent when back online", { conversation.outbox_count(), posted[1] }, { 0, "queued hello" })
-    -- 🧑 "TeamTypeV and ltxp should be made bullet-proof / Also try to do so with amh web app and nvim_zulip": a post whose answer was lost is looked for, never posted twice
+    -- 🧑 "[two other programs] should be made bullet-proof / Also try to do so with amh web app and nvim_zulip": a post whose answer was lost is looked for, never posted twice
     lose = true
     conversation.outbox_add({ params = { type = "stream", to = 1, topic = "t", content = "lost answer" }, name = "t", sent_at = os.time() })
     conversation.outbox_flush()
@@ -147,7 +147,7 @@ check("conversations", sidebar.conversations({
     { key = "1,2", name = "Other", user_ids = { 1, 2 }, newest_id = 4, n_unread = 1 },
     { key = "7/t", name = "s > t", stream_id = 7, channel = "s", topic = "t", newest_id = 3, n_unread = 1 },
 })
-check("tag", { conversation.tag("[nvim_omnigent]"), conversation.tag("nvim_omnigent.md:"), conversation.tag("a/b"), conversation.tag("x.y") }, { "nvim_omnigent", "nvim_omnigent", nil, nil })
+check("tag", { conversation.tag("[nvim_login]"), conversation.tag("nvim_login.md:"), conversation.tag("a/b"), conversation.tag("x.y") }, { "nvim_login", "nvim_login", nil, nil })
 check("render prepends site", conversation.render({ { id = 1, sender_full_name = "Me", timestamp = 0, content = "[a.pdf](/user_uploads/2/a.pdf) [w](https://x.y/z)" } }, nil, "https://s.zulipchat.com")[3], "[a.pdf](https://s.zulipchat.com/user_uploads/2/a.pdf) [w](https://x.y/z)")
 check("uploads with site", require("zulip.viz").uploads("[a.pdf](https://s.zulipchat.com/user_uploads/2/a.PDF)"), { { path = "/user_uploads/2/a.PDF", ext = "pdf" } })
 check("quote", conversation.quote({ "a", "", "b" }), { "> a", ">", "> b", "" })
@@ -220,13 +220,13 @@ sidebar.rows = rows
 -- switching by name
 local switch = require("zulip.switch")
 local threads = {
-    { key = "5/terminal_viz", name = "s > terminal_viz", stream_id = 5, topic = "terminal_viz", n_unread = 2 },
+    { key = "5/weather_viz", name = "s > weather_viz", stream_id = 5, topic = "weather_viz", n_unread = 2 },
     { key = "5/nvim_zulip", name = "s > nvim_zulip", stream_id = 5, topic = "nvim_zulip", n_unread = 0 },
-    { key = "5/nvim_omnigent", name = "s > nvim_omnigent", stream_id = 5, topic = "nvim_omnigent", n_unread = 0 },
+    { key = "5/nvim_login", name = "s > nvim_login", stream_id = 5, topic = "nvim_login", n_unread = 0 },
 }
-check("spoken name matches a snake_case topic", switch.matches("terminal viz", threads)[1].topic, "terminal_viz")
-check("misheard name still matches", switch.matches("terminal vis", threads)[1].topic, "terminal_viz")
-check("ambiguous prefix lists both", vim.tbl_map(function(r) return r.topic end, switch.matches("nvim", threads)), { "nvim_zulip", "nvim_omnigent" })
+check("spoken name matches a snake_case topic", switch.matches("weather viz", threads)[1].topic, "weather_viz")
+check("misheard name still matches", switch.matches("weather vis", threads)[1].topic, "weather_viz")
+check("ambiguous prefix lists both", vim.tbl_map(function(r) return r.topic end, switch.matches("nvim", threads)), { "nvim_zulip", "nvim_login" })
 check("no match", switch.matches("banana", threads), {})
 local saved_rows = sidebar.rows
 sidebar.rows = threads
