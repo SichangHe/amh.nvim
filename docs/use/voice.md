@@ -47,7 +47,7 @@ hands-free
 | potato | `voice.cancel_word` | discards the reply |
 | tornado | `voice.command_word` | what follows is a command |
 
-- 6 s of silence also send a reply (`voice.long_silence_s`); 8 s after "attention" with nothing said, reading goes on (`voice.empty_s`)
+- 20 s of silence also send a reply (`voice.long_silence_s`); 8 s after "attention" with nothing said, reading goes on (`voice.empty_s`)
 - commands, e.g. "tornado, skip backward three"
     - reading: `play`, `stop`, `next`, `back`, `previous message`, `restart`, `again`, `autoplay on`, `autoplay off`
     - conversations: `switch to NAME`, `next agent`, `switch back`

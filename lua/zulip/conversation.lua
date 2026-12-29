@@ -1158,7 +1158,7 @@ function M.save_last(conversation)
     for _, field in ipairs({ "key", "name", "stream_id", "topic", "user_ids" }) do kept[field] = conversation[field] end
     pcall(function()
         vim.fn.mkdir(vim.fs.dirname(last_path()), "p")
-        vim.fn.writefile({ vim.json.encode(kept) }, last_path())
+        vim.fn.writefile({ vim.json.encode(kept) }, last_path(), "S")   -- "S": without fsync, which held the first sound of a switch until the disk was done (336 ms once in CI)
     end)
 end
 --- The thread the previous Neovim showed last, nil when there is none.

@@ -25,6 +25,7 @@ function M.apply(opts)
     M.handsfree = false
     for _, field in ipairs(FIELDS) do
         local old_default = (field == "start_word" and saved[field] == "pause") or (field == "end_word" and (saved[field] == "over" or saved[field] == "kangaroo"))
+            or (field == "long_silence_s" and saved[field] == 6)
         if saved[field] ~= nil and not old_default and not (opts and opts.voice and opts.voice[field] ~= nil) then
             config.voice[field] = saved[field]
         end

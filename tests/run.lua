@@ -242,11 +242,11 @@ vconfig.speed, vconfig.autoplay, vconfig.device = 1, true, "auto"
 state.apply({ voice = { autoplay = true } })
 -- voice control is never restored on (a crashed Neovim left it true and it then started by itself): `state.apply` resets it
 check("saved settings load", { vconfig.speed, vconfig.device, state.handsfree }, { 1.7, "Test Mic", false })
-vconfig.start_word, vconfig.end_word = "pause", "over"
+vconfig.start_word, vconfig.end_word, vconfig.long_silence_s = "pause", "over", 6
 state.save()
-vconfig.start_word, vconfig.end_word = "attention", "tomato"
+vconfig.start_word, vconfig.end_word, vconfig.long_silence_s = "attention", "tomato", 20
 state.apply({})
-check("a saved old default word pair is migrated", { vconfig.start_word, vconfig.end_word }, { "attention", "tomato" })
+check("saved old defaults are migrated", { vconfig.start_word, vconfig.end_word, vconfig.long_silence_s }, { "attention", "tomato", 20 })
 check("explicit option wins over saved", vconfig.autoplay, true)
 vconfig.speed, vconfig.device, vconfig.autoplay = 1, "auto", true
 state.handsfree = false

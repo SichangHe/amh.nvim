@@ -92,7 +92,7 @@ return {
         cancel_word = "potato",
         --- Speak command confirmations ("back three") before acting, as the web app does.
         say_commands = true,
-        long_silence_s = 6,
+        long_silence_s = 20,   -- as in the web app: 6 s sent replies off while the user was still thinking
         empty_s = 8,
         --- Playback speed, 0.5 to 3.0 in steps of 0.1; `play_cmd` must accept `-af` filters for speeds other than 1.
         speed = 1.0,

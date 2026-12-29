@@ -23,6 +23,12 @@ local function msgs(n, unread_from)
     for i = 1, n do t[i] = { id = i, sender_id = 2, sender_full_name = "P", timestamp = 0, content = "line one\n\nline two " .. i, flags = i < unread_from and { "read" } or {} } end
     return t
 end
+-- a slow disk: a write that waits for it (fsync, no "S" flag) takes LAG ms, so it may not come before the first sound
+local writefile = vim.fn.writefile
+vim.fn.writefile = function(lines, path, flags)
+    if not (flags or ""):find("S") then vim.uv.sleep(LAG) end
+    return writefile(lines, path, flags or "")
+end
 local events = {}
 local t0
 voice.earcon = function(kind) events[#events + 1] = { kind, vim.uv.hrtime() } end
