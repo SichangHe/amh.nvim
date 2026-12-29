@@ -14,7 +14,9 @@ vim.notify = function() end
 config.voice.local_stt = { vim.fn.getcwd() .. "/tests/fake/wstt" }
 vim.env.WSTT_FAKE_SCRIPT, vim.env.WSTT_FAKE_ARGS, vim.env.WSTT_FAKE_FINAL = vim.fn.tempname(), vim.fn.tempname(), ""
 vim.fn.writefile({}, vim.env.WSTT_FAKE_SCRIPT)
+local asked_first
 local said, chunks, opened = {}, {}, {}
+voice.prepare_say = function(text) asked_first = text end   -- a switch asks for the name of its target
 voice.warm_say = function(texts) vim.list_extend(said, texts) end
 voice.warm_chunks = function(message) chunks[#chunks + 1] = message.id end
 conv.open = function(row) opened[#opened + 1] = row.key end
@@ -58,6 +60,7 @@ clock = clock + 1500; L.partial("Switch next.")
 vim.wait(1500, function() return #opened > 0 end, 20)
 vim.uv.now = real_now
 check("switch next goes to the thread the core named", opened, { "alpha" })
+check("the name is asked for first, before the thread opens and asks for its speech", asked_first, "alpha")
 hf.shutdown()
 -- every child (the fake speech engine) ends before Neovim does: a write still pending to its stdin is flushed during the exit, after Neovim gave SIGPIPE back
 -- its default action, and the run died of it (exit 141 after "ok warm_order"; tests/all.sh under load), as in tests/loading_sound.lua

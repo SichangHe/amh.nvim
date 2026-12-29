@@ -133,7 +133,12 @@ local function open_reply(command)
     M.reply = reply
 end
 
+-- A switch says the agent's name and nothing else: every word more delays the reading.
+--- What is said at a switch: the topic without its channel.
+local function spoken_name(name) return ((name:match("([^>]*)$") or name):gsub("^%s+", ""):gsub("[_>]", " ")) end
+--- A switch by voice. The name is asked for first: it covers the time the thread and its speech take, and would else wait behind that speech.
 local function switch_row(row)
+    if row and M.on then voice.prepare_say(spoken_name(row.name)) end
     if row then return require("zulip.conversation").open(row) end
 end
 
@@ -182,9 +187,6 @@ end
 -- the core now believes nothing plays: the next poll that sees the reading play reports it as a start (else a chunk the core paused and played again between
 -- two polls looked unchanged, the core's `Play` was never answered and the reading went on unknown to it: voice core sim `fuzz_polling_shell`)
 function act.pause() was_playing = false if player.run and not player.paused() then player.toggle_pause() end end
--- A switch says the agent's name and nothing else: every word more delays the reading.
---- What is said at a switch: the topic without its channel.
-local function spoken_name(name) return ((name:match("([^>]*)$") or name):gsub("^%s+", ""):gsub("[_>]", " ")) end
 local last_sound, stopped_sound   -- ids: the sound the core asked for last, and the one it stopped last
 function act.sound(a)
     last_sound = a.id

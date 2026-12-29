@@ -1170,6 +1170,19 @@ function M.play_loading(then_do)
     end
 end
 
+local say_waiting = {}   -- text being made by `prepare_say` -> callbacks of the `say`s that wait for it
+--- Asks for the speech of `text` before anything asked for later: it is said in a moment, and one engine makes one speech at a time. One request to local speech or the service.
+function M.prepare_say(text)
+    if M.say_cache[text] or say_waiting[text] then return end
+    say_waiting[text] = {}
+    M.tts({ text }, 0, function(err, bundle)
+        local waiting = say_waiting[text]
+        say_waiting[text] = nil
+        for _, cb in ipairs(waiting) do cb(err, bundle) end
+        if #waiting == 0 and bundle then M.fetch(bundle, function(e) if not e and bundle.bytes then M.say_cache[text] = bundle end end) end
+    end, { front = true })
+end
+
 --- Say a short confirmation such as "back three", then call `then_do(ok)` (also when speech fails, at once, so a command never waits on it).
 --- `ok` is false when nothing was spoken (no speech, or none within 4 s): the caller can play a tone instead, so a sound never silently disappears.
 M.saying = 0 -- prompts being made or spoken (`say`)
@@ -1193,6 +1206,7 @@ function M.say(text, then_do, on_made)
     local function tts(texts, idx, cb, opts)
         local hit = M.say_cache[texts[1]]
         if hit then return cb(nil, hit) end
+        if say_waiting[texts[1]] then return table.insert(say_waiting[texts[1]], cb) end
         M.tts(texts, idx, cb, opts)
     end
     tts({ text }, 0, function(err, bundle)
