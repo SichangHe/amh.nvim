@@ -22,6 +22,7 @@ writing a scenario
 
 scenarios shared with the web app
 - `SHARED_TESTS=path/to/agent_manager/zulip-voice/shared-tests tests/e2e/shared.sh [NAME...]` runs that list on the real plugin (`shared.lua`); its README there describes the steps
+- CI skips them, with a warning, while agent_manager is private (since Dec 29 2026): run them by hand before a push
 - compared: what is read aloud, said, posted, left unread; never timing
 - a known failure is listed beside its scenario (`known_failing.nvim`), and the run fails when it starts to pass
 - `SHOW=1` prints the outcome of `shared.lua NAME`, `STEPS=1` its steps

@@ -20,7 +20,7 @@ modules in `lua/zulip/`
 - `core`: the voice core, Rust state machines shared with the voice web app, loaded through LuaJIT FFI
     - 🧑 "Keep the core in agent manager. And. Produce public. Binarys releases through GitHub actions. And then. The Zulip plugin would just. Download that binary."
     - source `zulip-voice/core` in SichangHe/agent_manager; Verus proves each machine's rules, seeded simulations test them under faults; `src/ffi.rs` documents the C functions
-    - `build.lua` (lazy.nvim runs it on install and update) and first use download release `voice-core-abi<ABI>` for this OS and CPU into `stdpath("data")/zulip/`
+    - `build.lua` (lazy.nvim runs it on install and update) and first use download release `voice-core-abi<ABI>` of this repository (copied by hand from agent_manager, which builds it: `gh release upload`) for this OS and CPU into `stdpath("data")/zulip/`
         - `ABI` in `core.lua` must equal `ABI` in `src/ffi.rs`; a signature change bumps both, so an older plugin keeps its release
     - one clock for every call: `vim.uv.now()`
 - `events`: owns one queue while the sidebar is visible

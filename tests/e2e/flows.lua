@@ -1028,6 +1028,27 @@ end
 --- 🧑 2026-12-12 "It doesn't do the loading sound, especially after switching threads or after I finished voice input": with autoplay on and a slow speech engine, the switch to a
 --- thread with unread messages loads their audio, and the waiting sound (the voice core's, after the player reports loading) plays before the first chunk is heard.
 --- The fetch of the thread itself never plays it: the sound comes only while the player loads audio to read.
+-- without the player program nothing is started again and again, and the user is told once (a newcomer's test, 2026-12-29: 200 processes)
+function S.no_player_program(e2e)
+    local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 2)) end })
+    local voice, config = require("zulip.voice"), require("zulip.config")
+    config.voice.play_cmd = { "no-such-player" }
+    local told, started, spawn = 0, 0, vim.system
+    vim.notify = function(m) if m:find("not found; install ffmpeg", 1, true) then told = told + 1 end end
+    vim.system = function(cmd, ...) if vim.tbl_contains(cmd, "no-such-player") then started = started + 1 end return spawn(cmd, ...) end
+    e2e.open("alpha")
+    voice.play_loading()
+    vim.wait(3000)
+    w.post("alpha", report("alpha two", 1))
+    vim.wait(2000)
+    e2e.ck("no player was started", started == 0, started)
+    e2e.ck("the user is told once", told == 1, told)
+    local n = 0
+    for _, l in ipairs(voice.log_lines()) do if l:find("loading", 1, true) then n = n + 1 end end
+    e2e.ck("the sounds do not go round in a loop", n < 30, n)
+    vim.system = spawn
+end
+
 function S.loading_sound_after_switch(e2e)
     -- message chunks are slow to make; prompts ("Now on beta") are not: a prompt that waits for its speech holds the core's line, and no waiting sound plays meanwhile
     -- (a limit of the core's queue, not of this shell)

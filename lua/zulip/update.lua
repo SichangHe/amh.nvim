@@ -50,7 +50,7 @@ function M.core_refresh(done, no_download)
         end
         local running = package.loaded["zulip.core"]
         local path = new.current_path()
-        if not path or (running and running.loaded_path == path) then
+        if not path or not (running and running.loaded_path) or running.loaded_path == path then   -- no core in use yet: the first use loads the newest
             return done(nil, false)
         end
         local ok, lib_err = pcall(new.lib)

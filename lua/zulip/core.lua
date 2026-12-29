@@ -6,7 +6,7 @@ local M = {}
 
 --- Must equal `ABI` in `src/ffi.rs`; the release of this number has the functions declared below.
 local ABI = 7
-local REPO = "SichangHe/agent_manager"
+local REPO = "SichangHe/amh.nvim"   -- the library is released here, beside the plugin: agent_manager may be private
 
 --- The release asset for this machine; the library files live in `dir`.
 -- 🧑 2026-12-02 "name the loaded library by content hash": the release asset changes on almost every release while the ABI number stays,

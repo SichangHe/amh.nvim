@@ -97,7 +97,9 @@ function M.start(on_change, opts)
         end
         if not session.warned then
             session.warned = true
-            vim.notify("zulip: " .. err .. "; reconnecting", vim.log.levels.WARN)
+            local login = err:find("cannot read ", 1, true) or err:find("Invalid API key", 1, true) or err:find(": no `", 1, true)   -- waiting does not help
+            vim.notify("zulip: " .. err .. (login and "" or "; reconnecting"), vim.log.levels.WARN)
+            if login then require("zulip.sidebar").say({ err, "", "In Zulip open Settings,", "Account & privacy, API key,", "Download zuliprc. Save it as", config.zuliprc }) end
         end
     end
     local feed

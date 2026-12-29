@@ -23,8 +23,8 @@ You need Neovim 0.11 or newer, `curl` and `git`, on macOS or on Linux x86-64.
 
 Two things to know before you install:
 
-- the plugin downloads a prebuilt library from [agent_manager's releases](https://github.com/SichangHe/agent_manager/releases); its source is in [`zulip-voice/core`](https://github.com/SichangHe/agent_manager/tree/main/zulip-voice/core)
-- it updates itself while Neovim runs, to versions that passed their tests; `opts = { voice = { autoplay = false }, update = { auto = false } }` turns that off
+- the plugin downloads a prebuilt library from [this repository's releases](https://github.com/SichangHe/amh.nvim/releases)
+- it updates itself while Neovim runs: every minute it asks GitHub for a newer version that passed its tests; `opts = { voice = { autoplay = false }, update = { auto = false } }` turns that off
 
 ## First steps
 
@@ -33,7 +33,9 @@ Two things to know before you install:
 3. `<CR>` in the conversation opens a buffer for your reply
 4. `<CR>` in normal mode sends the reply
 
-`q` in the sidebar hides it.
+`q` in the sidebar hides it. `:checkhealth zulip` tells you what is missing.
+
+To remove the plugin, delete its line, the folder `zulip` in `:echo stdpath("data")`, everything that begins with `zulip` in `:echo stdpath("state")`, and `~/.zuliprc`, which holds your key.
 
 ## Voice
 

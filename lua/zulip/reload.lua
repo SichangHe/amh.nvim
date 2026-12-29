@@ -28,6 +28,7 @@ end
 
 --- What the human has open, with live values the new code must not lose.
 local function snapshot()
+    for _, name in ipairs({ "config", "conversation", "sidebar", "player", "handsfree", "voice" }) do require("zulip." .. name) end   -- nothing was opened yet: the parts below need them
     local conv, sidebar, config = mod("conversation"), mod("sidebar"), mod("config")
     local snap = {
         opts = package.loaded["zulip"].opts,

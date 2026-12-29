@@ -1073,8 +1073,26 @@ function M.earcon_lead_ms()
     return player.audio_end_ms and vim.uv.now() - player.audio_end_ms < player.WARM_MS and 0 or player.LEAD_IN_MS
 end
 local tones = {}   -- notes -> samples
+local told_no_player = false
+--- What is missing to play sound here, else nil; the user is told once. Nothing may be started then: the ringback started `ffplay` again and again (a newcomer's test, 2026-12-29).
+function M.no_player()
+    local cmd = config.voice.play_cmd
+    if #config.voice.via > 0 or vim.fn.executable(cmd[1]) == 1 then return nil end
+    local why = ("no sound: `%s` not found; install ffmpeg, or set `voice = { autoplay = false }` to only read"):format(cmd[1])
+    if not told_no_player then
+        told_no_player = true
+        log("%s", why)
+        vim.notify("zulip: " .. why, vim.log.levels.WARN)
+    end
+    return why
+end
+
 --- The play command for a prompt or tone, `on_first(ms)` when its player reports the first sound (ffplay's status line; as in `player.lua`).
 local function play_now(bytes, on_exit)
+    if M.no_player() then
+        vim.schedule(on_exit)
+        return { kill = function() end }
+    end
     local cmd, asked, first = vim.deepcopy(config.voice.play_cmd), vim.uv.now(), nil
     local opts = { stdin = bytes, text = false }
     for i, a in ipairs(cmd) do
@@ -1138,8 +1156,8 @@ function M.play_loading(then_do)
     end
     local state = { stopped = false }
     require("zulip.audio").play({ max_ms = 600000 }, function(done)
-        local function cycle()
-            if state.stopped then done(); if then_do then then_do() end return end
+        local function cycle(result)
+            if state.stopped or M.no_player() or result and result.code ~= 0 then done(); if then_do then then_do() end return end
             M.mute_until_ms = vim.uv.now() + 2350
             state.proc = spawn(config.voice.play_cmd, { stdin = ringback, text = false }, cycle)
         end

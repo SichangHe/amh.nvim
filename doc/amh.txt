@@ -1,0 +1,10 @@
+*amh.txt*	Read, hear and answer Zulip conversations		*amh* *amh.nvim*
+
+:Zulip		show or hide the list of conversations; <CR> opens one,
+		<CR> there writes a reply, <CR> again sends it
+:checkhealth zulip	what is missing
+:ZulipVoiceCheck	try speech and the microphone
+
+Guides, keys and options: https://github.com/SichangHe/amh.nvim
+
+ vim:ft=help:

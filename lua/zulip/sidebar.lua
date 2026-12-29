@@ -283,6 +283,14 @@ function M.toggle_retired()
     M.render(M.rows)
 end
 
+--- Show `lines` in the sidebar while it lists no conversation.
+function M.say(lines)
+    if #(M.rows or {}) > 0 or not (M.buf and vim.api.nvim_buf_is_valid(M.buf)) then return end
+    vim.bo[M.buf].modifiable = true
+    vim.api.nvim_buf_set_lines(M.buf, 0, -1, false, lines)
+    vim.bo[M.buf].modifiable = false
+end
+
 local function render(conversations)
     local win = window()
     local at_cursor = win and M.row_at(vim.api.nvim_win_get_cursor(win)[1])
@@ -304,7 +312,7 @@ local function render(conversations)
         lines[row] = ("%3s %s"):format(conversation.n_unread > 0 and conversation.n_unread or "", conversation.name)
     end
     vim.bo[M.buf].modifiable = true
-    vim.api.nvim_buf_set_lines(M.buf, 0, -1, false, lines)
+    vim.api.nvim_buf_set_lines(M.buf, 0, -1, false, #lines > 0 and lines or { "no conversations yet" })
     vim.bo[M.buf].modifiable = false
     if win then
         local function row_of(c)

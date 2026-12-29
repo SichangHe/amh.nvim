@@ -34,8 +34,10 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}", KNOWN_MAY_PASS: "1"}
         run: |
           abi=$(sed -n 's/^.*ABI = \([0-9]*\).*/\1/p' lua/zulip/core.lua | head -1)
-          sha=$(gh release view "voice-core-abi$abi" -R SichangHe/agent_manager --json body --jq .body | sed -n 's/.*built from \([0-9a-f]\{40\}\).*/\1/p')
-          git clone -q --filter=blob:none --no-checkout https://github.com/SichangHe/agent_manager "$RUNNER_TEMP/am"
+          sha=$(gh release view "voice-core-abi$abi" --json body --jq .body | sed -n 's/.*built from \([0-9a-f]\{40\}\).*/\1/p')
+          # agent_manager can be private: then these scenarios run on the developer's machine only (docs/e2e.md)
+          export GIT_TERMINAL_PROMPT=0
+          git clone -q --filter=blob:none --no-checkout https://github.com/SichangHe/agent_manager "$RUNNER_TEMP/am" || { echo "::warning::shared scenarios not run: agent_manager cannot be read"; exit 0; }
           git -C "$RUNNER_TEMP/am" checkout -q "$sha" -- zulip-voice/shared-tests || { echo "the published core is older than the shared scenarios"; exit 0; }
           SHARED_TESTS="$RUNNER_TEMP/am/zulip-voice/shared-tests" tests/e2e/shared.sh
       - if: failure()

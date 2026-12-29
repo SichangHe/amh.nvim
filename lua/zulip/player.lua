@@ -864,6 +864,7 @@ end
 --- Read `messages` (`{ id, sender_full_name, content }`) of the conversation buffer `buf` with key `key`
 --- from `idx` of the first one, replacing any reading; `mark(id)` is called as each message ends.
 function M.read(buf, key, messages, idx, mark, started)
+    if voice.no_player() then return end
     trace.begin("read")
     drop_run(true)   -- a hold outlives the reading it was made on: the core keeps it for the next one
     local ok, lib = pcall(core.lib)
