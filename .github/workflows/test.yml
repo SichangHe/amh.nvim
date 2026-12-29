@@ -1,5 +1,5 @@
 # The plugin updates itself only to commits whose runs here all succeed (lua/zulip/update.lua).
-# Both jobs run against the voice core library PUBLISHED as the release (not a fresh build): that is what users' plugins download.
+# All jobs run against the voice core library PUBLISHED as the release (not a fresh build): that is what users' plugins download.
 name: test
 on: [push, pull_request]
 permissions:
@@ -14,6 +14,15 @@ jobs:
           neovim: true
           version: stable
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # tests/fake/wtts makes its WAVs with ffmpeg
+      - name: tests
+        run: tests/all.sh
+  # Most users have a Mac: once the plugin did not load there while everything passed on Linux.
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet neovim ffmpeg
       - name: tests
         run: tests/all.sh
   # The human's daily flows through the real plugin and the real core (docs/e2e.md): a failure blocks the self-update like any other.

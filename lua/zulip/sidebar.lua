@@ -488,7 +488,7 @@ end
 --- Remember whether the sidebar is open (at exit).
 function M.save_layout()
     vim.fn.mkdir(vim.fs.dirname(layout_path()), "p")
-    vim.fn.writefile({ vim.json.encode({ sidebar = window() ~= nil, width = window() and vim.api.nvim_win_get_width(window()) or nil }) }, layout_path())
+    vim.fn.writefile({ vim.json.encode({ sidebar = window() ~= nil, width = window() and vim.api.nvim_win_get_width(window()) or nil }) }, layout_path(), "S")
 end
 
 --- After a session was loaded: put the sidebar back where the session left its blank window, or open it.

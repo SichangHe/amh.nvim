@@ -35,17 +35,18 @@ function M.apply(opts)
     end
 end
 
---- Write the current settings; `handsfree` is whether voice control is on.
+--- Write the settings that differ from the defaults, so that a later version's new default reaches users who never chose a value;
+--- `handsfree` is whether voice control is on.
 function M.save(handsfree)
     if handsfree ~= nil then
         M.handsfree = handsfree
     end
     local saved = { handsfree = M.handsfree }
     for _, field in ipairs(FIELDS) do
-        saved[field] = config.voice[field]
+        if config.voice[field] ~= config.voice_defaults[field] then saved[field] = config.voice[field] end
     end
     vim.fn.mkdir(vim.fs.dirname(M.path()), "p")
-    vim.fn.writefile({ vim.json.encode(saved) }, M.path())
+    vim.fn.writefile({ vim.json.encode(saved) }, M.path(), "S")
 end
 
 return M

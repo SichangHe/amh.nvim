@@ -1,5 +1,5 @@
 --- Options; `require("zulip").setup` overrides them in place.
-return {
+local M = {
     --- File with the account's `email`, `key` and `site`, as downloaded from Zulip.
     zuliprc = "~/.zuliprc",
     --- Interface language of `:ZulipKeywords`: "en" or "zh"; `nil` follows `$LANG`.
@@ -134,3 +134,6 @@ return {
         toggle = "<leader>oz",
     },
 }
+--- The voice settings before the user's options: `state.save` keeps only what differs from them.
+M.voice_defaults = vim.deepcopy(M.voice)
+return M

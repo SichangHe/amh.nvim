@@ -253,9 +253,9 @@ function M.bundle(on_done)
     M.flush(function()
         local names = vim.tbl_map(function(s) return s.name end, segs)
         if #names == 0 then return on_done("nothing recorded") end
-        vim.fn.writefile(M.timeline(require("zulip.voice").log_entries()), vim.fs.joinpath(M.dir(), "timeline.txt"))
+        vim.fn.writefile(M.timeline(require("zulip.voice").log_entries()), vim.fs.joinpath(M.dir(), "timeline.txt"), "S")
         local tar = vim.fs.joinpath(vim.fn.stdpath("state"), "zulip_recent.tar")
-        vim.system(vim.list_extend({ "tar", "-cf", tar, "-C", M.dir() }, vim.list_extend(names, { "timeline.txt" })), { text = true }, vim.schedule_wrap(function(r)
+        vim.system(vim.list_extend({ "tar", "-cf", tar, "-C", M.dir() }, vim.list_extend(names, { "timeline.txt" })), { text = true }, vim.schedule_wrap(function(r)   -- ends: tar
             if r.code ~= 0 then return on_done("tar: " .. vim.trim(r.stderr or "")) end
             on_done(nil, tar, #segs)
         end))

@@ -248,6 +248,8 @@ vconfig.start_word, vconfig.end_word, vconfig.long_silence_s = "attention", "tom
 state.apply({})
 check("saved old defaults are migrated", { vconfig.start_word, vconfig.end_word, vconfig.long_silence_s }, { "attention", "tomato", 20 })
 check("explicit option wins over saved", vconfig.autoplay, true)
+state.save(false)
+check("a setting at its default is not saved, so a new default reaches it", { state.load().long_silence_s, state.load().end_word, state.load().speed }, { nil, nil, 1.7 })
 vconfig.speed, vconfig.device, vconfig.autoplay = 1, "auto", true
 state.handsfree = false
 os.remove(state.path())

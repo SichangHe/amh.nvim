@@ -59,7 +59,7 @@ function M.legacy(notify)
             if #replies > 0 then msg = msg .. " Review old replies with :ZulipRecover. Verify account and delivery first." end
             if #missing > 0 then msg = msg .. " Replies may be missing (" .. table.concat(missing, ", ") .. ")." end
             vim.notify(msg, vim.log.levels.WARN)
-            if fd then vim.fn.writefile(fresh, marker, "a") end
+            if fd then vim.fn.writefile(fresh, marker, "a") end   -- fsync: says which replies were warned about
         end
     end)
     if fd then uv.fs_close(fd) end
