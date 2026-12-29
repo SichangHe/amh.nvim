@@ -1,4 +1,4 @@
--- 2026-12-15 (web scenario sendTheRelayNeverAnswersEndsFailedWithRetry, same bug here): every refresh the server answered told the voice core "the connection is back",
+-- (web scenario sendTheRelayNeverAnswersEndsFailedWithRetry, same bug here): every refresh the server answered told the voice core "the connection is back",
 -- which turns a failed send back to sending at once, so it never stayed failed with its retry. Only a refresh after one that failed (or the first) says so.
 vim.opt.rtp:prepend(".")
 local api, conv = require("zulip.api"), require("zulip.conversation")

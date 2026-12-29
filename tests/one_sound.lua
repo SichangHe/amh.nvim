@@ -1,4 +1,4 @@
--- One sound owner (2026-12-06): every sound is an event of the voice core's queue; the plugin plays one at a time what the core says and reports when it ended.
+-- One sound owner: every sound is an event of the voice core's queue; the plugin plays one at a time what the core says and reports when it ended.
 -- `ZULIP_VOICE_CORE_LIB=path/to/libvoice_core.so nvim --headless -u NONE -l tests/one_sound.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
@@ -45,7 +45,7 @@ check("a cue cuts the waiting sound", { waiting, played[#played] }, { 0, "update
 finish_current()
 check("the waiting sound comes back after the cue", waiting, 1)
 voice.earcon("error"); settle()
-check("the generic error cue plays nothing (🧑 \"something went wrong. That's useless.\")", { waiting, played[#played] }, { 1, "updated" })
+check("the generic error cue plays nothing", { waiting, played[#played] }, { 1, "updated" })
 
 -- a control word drains the queue at once: what waited never plays
 hf.step(2, "", 1)   -- voice control on
@@ -60,7 +60,7 @@ check("no queued cue played after the control word", vim.tbl_contains(heard, "li
 
 -- a switch by hand is announced through the core, and dropped in a session (the screen shows it)
 check("announce goes to the core", hf.announce("alpha"), true)
--- 🧑 2026-12-13 "it doesn't play. starting indicator sound some of the times": the log shows every sound the core asked for and its end
+-- the log shows every sound the core asked for and its end
 local log = table.concat(voice.log_lines(), "\n")
 check("a sound is logged when the core asks for it", log:find("sound %d+: say The message was updated") ~= nil, true)
 check("its end is logged", log:find("sound %d+ ended") ~= nil, true)

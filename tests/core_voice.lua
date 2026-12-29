@@ -1,4 +1,4 @@
--- Replay of the speech lost on 2026-12-01 21:19-21:21 (Neovim voice control, wstt streaming, on-device `kws:` events):
+-- Speech must not be lost (Neovim voice control, wstt streaming, on-device `kws:` events):
 -- `nvim --headless -u NONE -l tests/lost_speech.lua`. The clock is faked, the partials and keywords are fed as `wstt record` printed them.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
@@ -64,7 +64,7 @@ settle(300)
 check("sent once", sent, { "Please check the build." })
 check("session closed after the send", hf.reply, nil)
 
--- end word -> flush: exactly one end sound, no start sound, no second session (a re-delivered utterance with "attention ... tomato" looped, 2026-12-04)
+-- end word -> flush: exactly one end sound, no start sound, no second session (a re-delivered utterance with "attention ... tomato" looped)
 do
     local sounds = {}
     local real_earcon = voice.play_earcon
@@ -87,7 +87,7 @@ do
     table.remove(sent)   -- this scenario's own send
 end
 
--- 🧑 "the agent shown always equals the agent a reply is sent to": the human switches agents in the middle of a reply; the draft and the send go to the agent shown now
+-- A reply goes to whichever agent is on screen: the human switches agents in the middle of a reply; the draft and the send go to the agent shown now
 do
     local conv = require("zulip.conversation")
     local bufB = vim.api.nvim_create_buf(false, false)
@@ -117,7 +117,7 @@ do
     conv.ctxs, conv.current = real_ctxs, real_current
 end
 
--- reading held by a command or switch, then a reply sent: the hold ends with the session ("randomly paused", 2026-12-04)
+-- reading held by a command or switch, then a reply sent: the hold ends with the session (it once stayed paused)
 do
     local player = require("zulip.player")
     local real = { run = player.run, toggle = player.toggle_pause, cont = player.continue }
@@ -155,26 +155,26 @@ partial(1, "Fix the build and tell me. Tomato. Tornado. Switch back.")   -- the 
 after_end()
 check("command mode closed after the command", hf.label() ~= "voice control: COMMAND mode", true)
 
--- 🧑 2026-12-03 (19:42 log) "the new core cuts me off mid-dictation": the wstt stream is one continuous utterance that starts with the start word, which the on-device keyword also reports first
+-- A dictation is not cut short: the wstt stream is one continuous utterance that starts with the start word, which the on-device keyword also reports first
 do
     sent = {}
     kws(30, "ATTENTION"); settle()
     check("start word inside the stream: session open", hf.reply ~= nil, true)
     partial(0.2, "Attention.")
-    partial(2, "Attention! I did not.")
-    partial(1, "Attention! I did not see any of your yellow.")
-    partial(2, "Attention. I did not see any of your yellow umbrellas. Give me.")
-    partial(2, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of.")
+    partial(2, "Attention! Nine wooden ships.")
+    partial(1, "Attention! Nine wooden ships sail past the.")
+    partial(2, "Attention. Nine wooden ships sail past the lighthouse. Their flags.")
+    partial(2, "Attention. Nine wooden ships sail past the lighthouse. Their flags are green and.")
     clock = clock + 100; settle(300)
-    partial(2, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden.")
+    partial(2, "Attention. Nine wooden ships sail past the lighthouse. Their flags are green and the captain sings loudly.")
     check("start word inside the stream: still open after 8 s of speech", hf.reply ~= nil, true)
-    partial(1, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden, of what we grow.")
-    kws(1, "TOMATO"); partial(0.5, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden, of what we grow. Tomato.")
+    partial(1, "Attention. Nine wooden ships sail past the lighthouse. Their flags are green and the captain sings loudly, until the moon is up.")
+    kws(1, "TOMATO"); partial(0.5, "Attention. Nine wooden ships sail past the lighthouse. Their flags are green and the captain sings loudly, until the moon is up. Tomato.")
     after_end()
-    check("start word inside the stream: sent", sent, { "I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden, of what we grow." })
+    check("start word inside the stream: sent", sent, { "Nine wooden ships sail past the lighthouse. Their flags are green and the captain sings loudly, until the moon is up." })
 end
 
--- 🧑 2026-12-02 "the urgent-message voice notice plays over my own speech": the core releases the notice only in standby while the human is silent and not dictating
+-- The urgent notice waits for the speaker to finish: the core releases the notice only in standby while the human is silent and not dictating
 do
     -- the sounds still queued by the scenario before (a command's tick) are not the notice: let them finish first
     vim.wait(20000, function() return not hf.sound_busy() end, 20)   -- "no previous conversation" is a sentence now (said again after the speech that cut it), not a 0.6 s tone
@@ -204,7 +204,7 @@ do
     check("urgent notice after the dictation", sounds, { "notice", "Urgent message from garden plan" })
     voice.play_earcon, voice.say = real_earcon, real_say
 end
--- 🧑 2026-12-03 "the new core cuts me off mid-dictation" (second take): voice control off and on again restarts the stream's utterance ids at 1; the core must not treat them as handled
+-- A dictation is not cut short after voice control restarts: voice control off and on again restarts the stream's utterance ids at 1; the core must not treat them as handled
 do
     hf.toggle(hf.ctx)   -- off
     hf.toggle(hf.ctx)   -- on: a new take

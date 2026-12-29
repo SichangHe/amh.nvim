@@ -1,6 +1,6 @@
 -- How many chunks go into one speech request (DESIGN migration step 6, item 2): the voice core's (`pace_batch`, `pace.rs`), the web's numbers: the service takes up to
 -- 12 chunks and 900 characters, local speech 3, and 1 for the chunk played at once. nvim had its own 6 for the service (no character cap) and 3/1 for local speech.
--- 2026-12-19: the cold-start split is the core's too (`pace_first`, the web's rule): the chunk the human waits for goes alone, then the second chunk alone, then the rest of the batch.
+-- The cold-start split is the core's too (`pace_first`, the web's rule): the chunk the human waits for goes alone, then the second chunk alone, then the rest of the batch.
 -- `nvim --headless -u NONE -l tests/batch_size.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
@@ -37,12 +37,12 @@ local r, second, rest = first_request(paragraphs(20, 1))
 check("service, cold start: the waited-for chunk alone", r and { r.n, r.idx }, { 1, 0 })
 check("the second chunk alone too: the first is short and soon over", second and { second.n, second.idx, second.ahead }, { 1, 1, true })
 check("service, short chunks: the rest of 12 right behind", rest and { rest.n, rest.idx }, { 10, 2 })
--- 🧑 2026-12-22 after "next message" the loading sound played ~16 s (relay queued=15538ms): the look-ahead raced the chunk waited for to the relay and was rendered first
+-- the look-ahead must not be rendered before the chunk waited for: in that race "next message" was followed by ~16 s of loading sound
 check("the chunk waited for is no look-ahead; the rest is", { r and r.ahead or false, rest and rest.ahead }, { false, true })
 r, second, rest = first_request(paragraphs(20, 60))
 check("service, long chunks: at most 900 characters (at least one chunk)", r.n + second.n + (rest and rest.n or 0) < 6 and r.chars + second.chars + (rest and rest.chars or 0) <= 900, true)
 
--- 🧑 2026-12-19 "takes forever to. Play a play playback": the reading reaches a chunk that the look-ahead request holds: it is asked for alone, not waited for with the rest
+-- the reading reaches a chunk that the look-ahead request holds: it is asked for alone, not waited for with the rest
 do
     asked = {}
     local answers = {}

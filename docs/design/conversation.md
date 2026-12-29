@@ -15,7 +15,7 @@ above: [design](../design.md)
         - narrow operators `channel` and `dm` need Zulip server 9+
     - `reload_changed`: reloads a displayed buffer when `b:zulip_newest_id` differs from the list's `newest_id`
     - `goto_tag` (`gf`): `tag` takes `NAME` from `[NAME]`, `NAME.md` or a bare word; opens the sidebar row whose topic equals it ignoring case, in the current window; no match runs the built-in `gf`
-        - 🧑 "should work, regardless. Of whether there is exists messages from that agent"
+        - a topic opens even when none of its messages are loaded
         - the list has the newest `n_recent` messages' topics, then every other AMH topic of a task that is not closed (`GET /users/me/ID/topics`, at most once a minute); amh opens a topic for each agent
         - a name not listed: the topics are fetched anew once (`sidebar.find_or_fetch`; also for `[switch: ]` lines and `:ZulipSwitch NAME`)
     - `compose`: one `acwrite` buffer; `BufWriteCmd` sends, so `:w` works

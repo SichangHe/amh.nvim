@@ -1,4 +1,4 @@
---- No child of the plugin outlives its Neovim. 🧑 2026-12-17 "Why is the mic icon always on on my m3 even with voice control off": a Neovim that died
+--- No child of the plugin outlives its Neovim. A Neovim that died
 --- uncleanly (crash, SIGKILL, closed terminal) left its `ffmpeg` recent-voice recorder running (reparented to init), keeping the microphone open,
 --- burning CPU and filling the disk with segments. `M.wrap(cmd)` runs `cmd` through `sh`, which forks a watcher and then `exec`s `cmd` (same pid, same
 --- pipes, signals reach it directly): the watcher checks once a second that this Neovim is alive and, once it is gone, sends `cmd` SIGTERM, then SIGKILL.
@@ -48,7 +48,7 @@ function M.reap_recent(dir, procs)
         local run = vim.fs.basename(f):match("^(run%d+)")
         local t0 = run and tonumber(run:sub(4))
         -- a run younger than a minute may be one another Neovim is just starting (its recorder not yet in `ps`)
-        -- 🧑 (via manager, 2026-12-20) recordings of earlier runs are not deleted: "No retention changes, and no ... deleting the recordings"; only their recorders are ended (above)
+        -- recordings of earlier runs are not deleted; only their recorders are ended (above)
         local _ = run and not live[run] and t0 and t0 < (os.time() - 60) * 1000
     end
     return killed

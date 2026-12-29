@@ -4,7 +4,7 @@ local api = require("zulip.api")
 local config = require("zulip.config")
 local M = {}
 local sessions = {}
--- Every event ends a poll, so a busy minute spent the 60 calls a minute on polls and a thread opened then stayed empty for up to a minute (playtest 2026-12-23). After `free` polls
+-- Every event ends a poll, so a busy minute spent the 60 calls a minute on polls and a thread opened then stayed empty for up to a minute. After `free` polls
 -- that brought events within a minute, the next one starts `gap_ms` after the last: what happened in between comes with it.
 local PACE = { main = { free = 12, gap_ms = 4000 }, voice = { free = 10, gap_ms = 4000 }, notify = { free = 2, gap_ms = 20000 } }
 
@@ -51,7 +51,7 @@ function M.stop_all()
     end
 end
 
--- 🧑 "Can it be push-based"
+-- Events are pushed to us by long polls.
 --- Register before refreshing so messages arriving during the snapshot remain queued.
 --- `opts` optionally has `name`, `event_types`, `narrow` and `on_error(err)` of the queue; `on_change(events)` gets the
 --- non-heartbeat events, and nothing after (re)registration, which is when a snapshot should be refreshed.

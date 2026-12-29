@@ -1,5 +1,5 @@
 --- Switching conversations by name: a picker, `:ZulipSwitch`, and fuzzy matching for voice commands.
--- 🧑 "we need to invoke the agents themselves. and there should be some external way. by searching through the agent. thread list"
+-- The agents themselves are picked, by searching the list of their threads.
 local M = {}
 
 --- `text` in lower case without anything but letters and digits, so "weather viz" equals `weather_viz`.
@@ -67,7 +67,7 @@ function M.matches(query, rows)
         end
         return a.order < b.order
     end)
-    -- 🧑 "If I say switch to garden plan, it shouldn't give me the option of urgent garden plan, because otherwise I would just say urgent garden":
+    -- A plain channel name must not offer the urgent row as well:
     -- a row of the urgent channel is a candidate only when "urgent" was said, or when nothing else matches
     local is_urgent = function(row) return (row.name or ""):lower():match("^urgent") ~= nil end
     if not query:lower():find("urgent", 1, true) and not query:find("紧急", 1, true) then

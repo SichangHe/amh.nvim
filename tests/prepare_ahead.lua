@@ -1,4 +1,4 @@
--- While a chunk plays, what follows is made ready by the core's rule, as the web does (2026-12-19, "finish moving logic into the core"): the bundles `pace_warm`
+-- While a chunk plays, what follows is made ready by the core's rule, as the web does: the bundles `pace_warm`
 -- picks (the next WARM_AHEAD = 3 distinct ones that exist) are downloaded, not only the next one, and the service's audio is used when its texts are the chunks.
 -- `nvim --headless -u NONE -l tests/prepare_ahead.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

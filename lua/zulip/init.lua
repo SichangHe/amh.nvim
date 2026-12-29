@@ -52,7 +52,7 @@ function M.setup(opts)
             v.local_tts = { "wtts" }
         end
     end
-    -- 🧑 "Nvim plugin does not run TTS locally??": say which speech is used and why, so a log shows it
+    -- Local speech that is not used must not go unnoticed: say which speech is used and why, so a log shows it
     require("zulip.voice").log("speech: %s (via=%s, wtts on PATH=%s, wstt on PATH=%s)",
         v.remote and "voice service (voice.remote)" or #v.local_tts > 0 and ("local: " .. table.concat(v.local_tts, " ")) or "voice service",
         #v.via > 0 and table.concat(v.via, " ") or "none", tostring(vim.fn.executable("wtts") == 1), tostring(vim.fn.executable("wstt") == 1))
@@ -68,7 +68,7 @@ function M.setup(opts)
     end, { nargs = "?", complete = function() return { "en", "zh" } end, desc = "Agent-control keywords (amh keywords --json)" })
     vim.api.nvim_create_user_command("ZulipVoiceCheck", voice.check, {})
     vim.api.nvim_create_user_command("ZulipVoiceLog", voice.send_log, {})
-    -- 🧑 2026-12-20 "some way for the user to. Switch back to an earlier version of the core ... very easy too. Like perhaps, like a picker."
+    -- Going back to an older core is easy, with a picker.
     vim.api.nvim_create_user_command("ZulipVoiceCore", function()
         local core = require("zulip.core")
         local items = { { label = "newest (follow updates)" } }

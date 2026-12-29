@@ -1,5 +1,5 @@
--- The service's own (prepared) speech ends a wait, though the request for the same chunk is still unanswered (web log 2026-12-26 23:28: 24 s of loading sound,
--- the prepared speech was ready after 4 s). `nvim --headless -u NONE -l tests/prepared_first.lua`
+-- The service's own (prepared) speech ends a wait, though the request for the same chunk is still unanswered (the prepared speech can be ready long
+-- before the request is answered). `nvim --headless -u NONE -l tests/prepared_first.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local config, player, voice = require("zulip.config"), require("zulip.player"), require("zulip.voice")

@@ -1,5 +1,4 @@
---- Self-update, like the web app: 🧑 "One thing that's very nice about the web app is that it can update itself ... Can we have some of that in
---- the Neovim app too? And it also needs to not introduce any bugs."
+--- Self-update, like the web app: updating itself is very handy, and it must not bring in bugs.
 --- Every `config.update.check_minutes` (1; and at start): fetch origin/main; if it is ahead, the checkout is clean and the new commit passed CI
 --- (GitHub check runs of the `test` workflow, all successful), fast-forward to it, refresh the voice core, and say so. The new code is loaded in place
 --- at once (`zulip.reload`); only a changed voice core, or a failed reload, needs a restart (`:restart` where Neovim has it). A failing, pending or missing CI result is never taken.
@@ -36,7 +35,7 @@ end
 
 --- Refresh the voice core library: download it when the release asset changed (kept under its content's name), load it beside the running one and
 --- hand it to the reload (`reload.new_core`). `done(core_err, changed)`; `core_err` set means a restart is needed to use the new core.
--- 🧑 2026-12-02 the core's code changes on almost every release while its ABI number stays: any change in the library's content is taken in place.
+-- The core's code changes on almost every release while its ABI number stays: any change in the library's content is taken in place.
 function M.core_refresh(done, no_download)
     local fresh, load_err = loadfile(M.root() .. "/lua/zulip/core.lua")
     if not fresh then
@@ -118,7 +117,7 @@ function M.check(manual)
                             M.pending = remote
                             git({ "diff", "--name-only", head, remote }, function(_, files)
                             local reload = package.loaded["zulip.reload"]
-                            -- 🧑 "The same should be true for Neovim plugin." (live reload): the new code is loaded in place at once, whatever the human is doing.
+                            -- Live reload: the new code is loaded in place at once, whatever the human is doing.
                             -- A changed voice core: LuaJIT cannot unload a C library, but the new core.lua names its library file by ABI, so the new library is loaded from its own
                             -- file beside the old one (`reload.new_core`); if that is impossible (download failed, declarations clash), a restart is needed and the human is told once.
                             M.core_refresh(function(core_err)

@@ -1,5 +1,5 @@
---- Agent-control keywords (🧑 2026-12-18 "all the triggers should be in the help pages of either the web app or the plugin ... they need to have Chinese versions,
---- and in the Chinese versions, agent should be correctly translated into 智能体").
+--- Agent-control keywords (every trigger is listed in the help of both the web app and the plugin, in Chinese too,
+--- where "agent" is 智能体).
 --- The list is `amh keywords --json` run here (rows `id`, `does`, `does_zh`, `spellings`, `message` none/optional/required); nothing is hard-coded.
 --- Neovim may run where amh is not installed: then the help says so. For the human only: a guest account (Zulip role 600) gets none.
 --- `:ZulipKeywords [en|zh]` shows them; `<CR>` on one starts a reply with it in the open conversation's compose buffer (the normal send path).

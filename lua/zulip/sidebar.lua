@@ -90,7 +90,7 @@ end
 --- A conversation is a channel topic `{ stream_id, topic }` or a direct message `{ user_ids }`,
 --- plus `key`, `name`, `newest_id` and `n_unread`.
 --- Topics differing only in case are one conversation, as on the server.
---- 🧑 "I think I should talk to [a thread], but there's no such thread on my side": the list came only from the newest `n_recent` messages,
+--- A thread one wants to talk to can be missing: the list came only from the newest `n_recent` messages,
 --- so an open task that had been quiet for days had no row. Every topic the service lists as an open task (its priorities) gets a row in AMH.
 function M.add_open_tasks(conversations, subscriptions)
     local amh = vim.iter(subscriptions):find(function(sub) return sub.name == "AMH" end)
@@ -110,7 +110,7 @@ function M.add_open_tasks(conversations, subscriptions)
             have[key] = true
         end
     end
-    -- 🧑 "In Neovim and agent command to switch to those agents should work, regardless. Of whether there is exists messages from that agent":
+    -- Switching to an agent works also before it has any message:
     -- every topic of AMH (amh opens one for each agent) gets a row, newest first; a closed task's is among the retired ones
     if amh.is_muted then
         return
@@ -124,7 +124,7 @@ function M.add_open_tasks(conversations, subscriptions)
     end
 end
 
---- 🧑 2026-12-25 "we should have two separate lists", "A thread should only be retired if we explicitly retire it. Or explicitly close that agent": a closed task's conversation is
+--- There are two separate lists, and only closing a task retires its thread: a closed task's conversation is
 --- retired (`voice.closed`, told by the service), never one that is only quiet. Retired ones are at the end of `rows`; the sidebar shows them after `o`, and voice commands reach them only by name.
 M.show_retired = false
 function M.is_closed(c)
@@ -214,7 +214,7 @@ function M.conversations(messages, my_id)
             list[#list + 1] = conversation
         end
         conversation.newest_id = message.id
-        -- 🧑 "Don't show messages I sent as unread"
+        -- The human's own messages never show as unread.
         -- read here, and the server does not know yet: read
         if not vim.list_contains(message.flags, "read") and message.sender_id ~= my_id and not vim.list_contains(require("zulip.reads").pending, message.id) then
             conversation.n_unread = conversation.n_unread + 1
@@ -226,8 +226,7 @@ function M.conversations(messages, my_id)
     end, list)
 end
 
---- Unread conversations in the urgent channels (`notify.channels`) first (🧑 "How come the unread urgent channels not
---- have higher priority?"), then other unread ones (🧑 "clients should sort unread threads above read ones"), then human-manager
+--- Unread conversations in the urgent channels (`notify.channels`) first, then other unread ones above read ones, then human-manager
 --- priorities (topic -> number; lower first, unset last), then newest first.
 function M.precedes(a, b)
     local prio = require("zulip.voice").priorities
@@ -294,7 +293,7 @@ end
 local function render(conversations)
     local win = window()
     local at_cursor = win and M.row_at(vim.api.nvim_win_get_cursor(win)[1])
-    -- 🧑 2026-12-04 "nvim scrolls the sidebar without reasons": the view (top line, cursor column) is kept across every redraw; the cursor follows its conversation.
+    -- The sidebar must not scroll by itself: the view (top line, cursor column) is kept across every redraw; the cursor follows its conversation.
     local view = win and vim.api.nvim_win_call(win, vim.fn.winsaveview)
     local top_row = win and M.rows[view.topline]
     local lines = {}
@@ -356,7 +355,7 @@ function M.refresh()
             M.refreshing = false
             return fail(err)
         end
-        -- 🧑 "I am seeing a lot of these voice channels in Neo Vim Zullip, and I don't like that."
+        -- Voice channels are unwanted clutter here.
         local began = vim.uv.now()
         with_subscriptions(function(subs)
         local narrow = {}
@@ -403,7 +402,7 @@ function M.refresh()
             refresh_muted(M.refresh)
             local conv = require("zulip.conversation")
             -- the server answers again after an outage: send what waited offline. Only then: every refresh telling the core "the connection is back"
-            -- turned a failed send back to sending at once, so it never showed as failed with its retry (the web had the same bug, 2026-12-15)
+            -- turned a failed send back to sending at once, so it never showed as failed with its retry (the web had the same bug)
             if M.server_down and conv.outbox_count() > 0 then
                 conv.outbox_flush()
             end
@@ -479,7 +478,7 @@ function M.toggle_or_return()
     conv.open(last)
 end
 
--- 🧑 2026-12-04 "after :restart the windows are equal, the sidebar should be narrow": `:restart` brings the windows back from a session. The sidebar's buffer is a scratch one,
+-- The sidebar should stay narrow after `:restart`: `:restart` brings the windows back from a session. The sidebar's buffer is a scratch one,
 -- so the session holds it as a blank window (and a session without `winsize`/`localoptions` loses its width and `winfixwidth`). The sidebar's presence is kept in
 -- `stdpath("state")/zulip_layout.json` and, after the session loads, that blank window becomes the sidebar again (never a second one) at its configured width.
 local function layout_path()
@@ -525,7 +524,7 @@ function M.after_session()
     return true
 end
 
--- 🧑 2026-12-03 "why nvim send so slow": after every event the sidebar refetched all conversations (1.5-2 s each, several per second), all through the 60 calls a minute.
+-- Sending was slow: after every event the sidebar refetched all conversations (1.5-2 s each, several per second), all through the 60 calls a minute.
 -- A message event carries the whole message, so the row is updated from it; only what an event cannot tell (flags of messages not cached) asks for a full refresh,
 -- debounced to at most one every `M.full_refresh_ms`.
 M.full_refresh_ms = 30000

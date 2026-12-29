@@ -7,7 +7,6 @@ above: [voice](../voice.md)
 `lua/zulip/player.lua`: reading
 - run: queue of items (message, blocks, chunks); `i` item, `idx` 0-based chunk, `state`
 - decisions: the core's `play` machine (as the web `player.mjs`); its items are all chunks of the run in a row (`pos_of`, `flat_of`)
-    - 🧑 "the Rust core should call. An interface. And adding the [actions] ... to force things to happen"
     - `feed` steps it and runs its actions: silence → `halt`; chunk ended → cursor to that chunk's end, `mark` messages finished; chunk started → highlight; load → `get_bundle`; start → `play_cmd`
     - failed or timed-out load: core retries with backoff (status `⚠ Retrying`), one notification per chunk
     - `paused` (human) vs `held` (dictation, `may_play` 0) kept in Lua; a step while paused/held stays pending (`moved`) until resume

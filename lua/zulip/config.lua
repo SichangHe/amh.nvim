@@ -12,7 +12,7 @@ return {
     --- `lid_cmd`: prints whether the laptop's lid is closed (`"AppleClamshellState" = Yes`); a closed lid skips the notice. Only run on macOS.
     notify = { enabled = true, channels = { "urgent" }, lid_cmd = { "ioreg", "-r", "-k", "AppleClamshellState", "-d", "1" } },
     --- Delay in milliseconds before a failed sidebar or conversation load is retried (event reconnects follow the voice core's backoff).
-    -- 🧑 "nvim zulip plugin delay is quite big on receiving messages"
+    -- New messages are to arrive with little delay.
     refresh_ms = 2000,
     --- How many of the newest messages the sidebar groups into conversations.
     n_recent = 500,
@@ -23,7 +23,7 @@ return {
     --- Whether uploaded images and PDFs show inline; `gvp` in a conversation switches that.
     previews = true,
     --- Voice service (`docs/voice.md`). Commands run on this machine, or through `via` (e.g. `{ "ssh", "-p", "2222", "localhost" }`) when Neovim runs remotely.
-    -- 🧑 "We should separate out the voice services and allow the NeoVim Zulip plugin to also use it."
+    -- The voice services are separate, for other programs and this plugin to share.
     voice = {
         --- Private channel the service listens on.
         channel = "voice-relay",
@@ -41,7 +41,7 @@ return {
         --- Make speech on this machine (or through `via`) instead of the service, e.g. `{ "wtts" }` (github.com/SichangHe/works-tts);
         --- the command must accept `--lines DIR` as works-tts does. Empty uses the service.
         local_tts = {},
-        --- 🧑 2026-12-27 "an option to use remote ... They are draining the batteries and burning GPU like crazy": the service makes the speech although `local_tts` is there, and no local
+        --- To spare the battery and the GPU: the service makes the speech although `local_tts` is there, and no local
         --- engine runs; what you say in input and command mode is transcribed there too when `wstt` has `record --no-model` (`remote_stt.lua`). `:ZulipVoiceRemote on|off` changes it at once
         --- and is remembered.
         remote = false,
@@ -53,15 +53,14 @@ return {
         stream = true,
         --- Act on the keywords `wstt record` spots on the microphone (`kws: WORD` lines) at once, before their transcript arrives.
         kws = true,
-        --- 🧑 2026-12-26 "run the large model only for. Input and command mode": outside a mode only the keyword spotter listens (`wstt record --standby`, only when its `help` names it,
+        --- The large model runs only for a reply and command mode: outside a mode only the keyword spotter listens (`wstt record --standby`, only when its `help` names it,
         --- `kws` is on and the spotter knows your start and command word). `false`: the large model always runs, as before.
         standby = true,
         --- Hear the parts of a dictation cut at pauses again as one, for fewer full stops inside sentences (`wstt record --join`, only when its `help` names it).
-        --- Cost, measured on an M3: the last words come up to 0.37 s later (median). How long the live text waits meanwhile is not measured.
-        --- 🧑 2026-12-28 "It's annoying, but it's not worth it to pay extra cost to get rid of it.", then about 0.4 s: "Four point four seconds is acceptable."
+        --- Cost, measured on a Mac: the last words come up to 0.37 s later (median). How long the live text waits meanwhile is not measured.
         --- `false`: every part keeps its own full stop.
         join = true,
-        --- 🧑 2026-12-20 "Neovim would have English as the default because. Terminal users usually know English."
+        --- English is the default, as people who work in a terminal usually know it.
         --- What you speak: `"en"` (every transcript English: keywords, replies, dictation), `"zh"`, or `"auto"` (detected per piece,
         --- so a reply may be Chinese). `:ZulipVoiceLanguage` changes it for this Neovim.
         language = "en",

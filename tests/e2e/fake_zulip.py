@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlparse
 
 HUMAN, AGENT = 1, 2
 RELAY = 12
-STREAMS = {10: "AMH", 11: "urgent", RELAY: "voice-relay"}   # the relay is muted, as the human has it
+STREAMS = {10: "AMH", 11: "urgent", RELAY: "voice-relay"}   # the relay is muted, as a user would have it
 LOG = os.environ.get("E2E_LOG")
 LONGPOLL_S = float(os.environ.get("E2E_LONGPOLL_S", "25"))
 lock = threading.Condition()

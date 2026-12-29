@@ -1,5 +1,5 @@
 -- The rolling recording takes the sound from wstt (`wstt record --audio-to PIPE`), whole: `nvim --headless -u NONE -l tests/recent_pipe.lua`. Needs ffmpeg.
--- 2026-12-26: recorded through ffmpeg's avfoundation input at 96 kHz, the files held 0.40-0.46 of the time they stated.
+-- Recorded through ffmpeg's avfoundation input at 96 kHz, the files held 0.40-0.46 of the time they stated.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local fails = 0
@@ -49,7 +49,7 @@ voice.listener, hf.on = nil, false
 local ended = false
 run(6000, function() recent.flush(function() ended = true end) return ended end)
 ck("a recorder nobody writes to ends", ended, nil)
--- no sound at all (AirPods put away, 2026-12-29)
+-- no sound at all (the input device is gone)
 local lines, told, vlog, notify = {}, 0, voice.log, vim.notify
 voice.log = function(f, ...) lines[#lines + 1] = f:format(...) end
 vim.notify = function(m) if m:find("not being recorded") then told = told + 1 end end

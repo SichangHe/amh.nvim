@@ -1,5 +1,5 @@
--- Offline test (2026-12-11): `nvim --headless -u NONE -l tests/pause_after_start.lua`.
--- 🧑 "I'm just hearing a lot of loading sound when it should instead play. Agent messages." (log 16:39:04): the core paused each chunk the moment it started
+-- Offline test: `nvim --headless -u NONE -l tests/pause_after_start.lua`.
+-- Chunks must play, not only the waiting sound: the core paused each chunk the moment it started
 -- (the waiting sound was still ending) and asked Play again; the pause saved the position the previous chunk had reached (14692 ms), so the chunk
 -- was replayed from past its end ("+14692 ms, 44 bytes"): nothing played, ~0.3 s, and on to the next chunk. A pause right after a start saves this chunk's start.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
@@ -42,6 +42,6 @@ check("the restart is of chunk 1", s[1], starts[2] and starts[2][1])
 check("the restart is from chunk 1's start, not chunk 0's position", s[2], starts[2] and starts[2][2])
 check("the restart has audio (not an empty WAV)", (s[3] or 0) > 1000, true)
 player.stop()
--- let the killed player's exit be reaped before exiting: an os.exit right after the kill died of SIGPIPE (exit 141, no output) in 11 of 12 runs on the M1 (2026-12-15)
+-- let the killed player's exit be reaped before exiting: an os.exit right after the kill died of SIGPIPE (exit 141, no output) in 11 of 12 runs on a Mac
 vim.wait(300)
 os.exit(failures == 0 and 0 or 1)

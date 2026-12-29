@@ -1,4 +1,4 @@
--- What a real `wstt record --standby` wrote on a slow Mac (made voices; 2026-12-26), with its times: `nvim --headless -u NONE -l tests/standby_real.lua`. The first text
+-- What a real `wstt record --standby` wrote on a slow Mac (made voices), with its times: `nvim --headless -u NONE -l tests/standby_real.lua`. The first text
 -- comes 5 to 11 s after the start word, once only after the end word: the reply still goes, whole, without what was said before the start word, and once.
 -- `VOICE=daniel` or `samantha`: only that one.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

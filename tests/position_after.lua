@@ -26,7 +26,7 @@ check("paused mid-chunk: that chunk, from where it was paused", resume(), { 12, 
 check("the audio of that chunk starts there; any other from its start", { nav.seek("k", 12, 0), nav.seek("k", 10, 0) }, { 700, 0 })
 nav.event("k", "S 12 0") nav.event("k", "E 12 0") nav.event("k", "Q")
 check("after the last chunk: nothing to resume", resume(), "nothing")
-check("the previous message after the end is the one heard last (2026-12-10: it loaded nothing)", nav.ask("k", "N 1 -1 1 0 - 0").play.queue[1], { id = 12, idx = 0 })
+check("the previous message after the end is the one heard last", nav.ask("k", "N 1 -1 1 0 - 0").play.queue[1], { id = 12, idx = 0 })
 -- a live reload from a plugin before the core kept positions: its `player.last` becomes the core's (once)
 local blob = nav.from_last({ ["s > a b"] = { id = 10, idx = 1 }, k2 = { id = 12, idx = 0, done = true } })
 nav.restore(blob)

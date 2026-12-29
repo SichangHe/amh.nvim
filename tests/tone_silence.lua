@@ -1,5 +1,5 @@
 --- The silence around a tone, headless: `nvim --headless -u NONE -l tests/tone_silence.lua`.
---- 🧑 2026-12-23 "sometimes. You don't play the notification sounds when things start or end": ffplay on macOS drops the end of a sound, and a speaker that slept swallows its start.
+--- Start and end tones are heard whole: ffplay on macOS drops the end of a sound, and a speaker that slept swallows its start.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local dir = vim.fn.tempname()

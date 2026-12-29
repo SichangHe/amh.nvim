@@ -87,7 +87,7 @@ function M.show(buf)
     end
 end
 
--- 🧑 "allow previews to be toggleable"
+-- Previews can be toggled.
 --- Turn previews on or off in every conversation buffer.
 function M.toggle()
     config.previews = not config.previews

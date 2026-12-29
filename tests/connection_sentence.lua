@@ -1,4 +1,4 @@
--- 🧑 2026-12-12 "lost connection when no message is playing gives the same sound [as loading]. That's confusing.": the connection to Zulip is a fact the plugin reports (tag 28);
+-- A lost connection does not sound like loading: the connection to Zulip is a fact the plugin reports (tag 28);
 -- the core says "Connection lost." once, then silence (no waiting sound while offline, even when audio loads), and "Reconnected." when it is live again.
 -- Part 1 drives `handsfree.conn`; part 2 the `main` event queue against a fake curl that fails, then answers.
 -- `ZULIP_VOICE_CORE_LIB=... nvim --headless -u NONE -l tests/connection_sentence.lua`

@@ -1,4 +1,4 @@
--- A newcomer without a login file: `nvim --headless -u NONE -l tests/newcomer.lua`. 2026-12-29: about 15 s after the start, with nothing opened, the updater's
+-- A newcomer without a login file: `nvim --headless -u NONE -l tests/newcomer.lua`. About 15 s after the start, with nothing opened, the updater's
 -- reload threw at `conv` (nil), and said "new voice core" though none was new; the sidebar stayed blank.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())

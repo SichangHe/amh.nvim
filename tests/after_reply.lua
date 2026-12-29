@@ -1,5 +1,5 @@
 -- What plays after a reply is the core's (`dict_send_now`, as the web's): `nvim --headless -u NONE -l tests/after_reply.lua`.
--- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again.": the human paused the agent's last reply (already read) and replied by voice;
+-- A read reply must not play again: the human paused the agent's last reply (already read) and replied by voice;
 -- the core's Play after the session (asked because a run was loaded) made the shell continue that run, and the read reply played again.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())

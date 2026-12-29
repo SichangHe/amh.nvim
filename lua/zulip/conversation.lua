@@ -44,7 +44,7 @@ function M.render(messages, new_id, site)
         local first = #lines + 1
         lines[#lines + 1] = ("## %s · %s"):format(message.sender_full_name, os.date("%Y-%m-%d %H:%M", message.timestamp))
         lines[#lines + 1] = ""
-        -- 🧑 "Automatically prepend the server domain name in the links"
+        -- Links get the server's domain name in front.
         local content = message.content:gsub("\n?%[switch: [^\n]*%]", "")
         content = site and content:gsub("%]%(/", "](" .. site .. "/") or content
         vim.list_extend(lines, vim.split(content, "\n"))
@@ -72,7 +72,7 @@ function M.dim_footers(buf, lines, offset)
 end
 
 --- Messages sent and not yet confirmed, per conversation key: `{ content, status = "sending" | "failed" | "queued", error }`.
--- 🧑 2026-12-03 "I press send and it just hangs": the sent text appears in the conversation at once, marked while it goes out.
+-- So that a send does not seem to hang, the sent text appears in the conversation at once, marked while it goes out.
 M.echoes = {}
 
 --- Draw the unconfirmed messages below the rendered ones (the rendered rows are `shown.nlines`).
@@ -89,7 +89,7 @@ function M.draw_echo(buf, key)
         vim.list_extend(lines, vim.split(echo.content, "\n"))
         lines[#lines + 1] = ""
     end
-    -- 🧑 2026-12-03 "nvim teleports the cursor after sending": only a window whose cursor sat on the last line follows the end; every other view stays put.
+    -- The cursor must not jump after a send: only a window whose cursor sat on the last line follows the end; every other view stays put.
     local views = {}
     local old_count = vim.api.nvim_buf_line_count(buf)
     for _, win in ipairs(vim.fn.win_findbuf(buf)) do
@@ -125,7 +125,7 @@ function M.drop_echo(key, echo)
 end
 
 --- The span in `spans` holding `row`, or the last one starting above it.
--- 🧑 "remember the last cursor position in each thread and resume there after reentering the thread"
+-- Coming back to a thread resumes at the cursor position left there.
 --- Per conversation key, where the cursor and top line were when the thread was left, by message.
 M.left = {}
 --- Buffers whose next load restores `M.left` into a window just switched to them.
@@ -172,7 +172,7 @@ end
 --- Read flags go out when the voice core says (`reads.lua`, core `read.rs`): one queue, batched, retried; this sends what waits now.
 function M.flush_read() reads.flush() end
 
--- 🧑 "mark messages as read after cursor go pass it"
+-- A message is read once the cursor has passed it.
 --- Mark read, when `config.mark_read`, each unread message of `buf` whose last row the cursor in `win` has moved below (the core decides: `reads.lua`).
 function M.mark_seen(buf, win)
     local shown = M.shown[buf]
@@ -249,7 +249,7 @@ local function read_from(buf, conversation, id, idx)
     return carry_out(buf, conversation, ask(buf, conversation, ("F %d %d"):format(id, idx)), true)
 end
 
---- Whether the human is speaking an input (or a command): no key starts a reading then, as in the web app (playtest 2026-12-23: the read key queued one that played after it).
+--- Whether the human is speaking an input (or a command): no key starts a reading then, as in the web app (else the read key queues one that plays afterwards).
 local function speaking_now()
     if not (voice.session or require("zulip.handsfree").reply) then return false end
     vim.notify("zulip voice: not while you speak: end the input first")
@@ -325,7 +325,7 @@ end
 
 M.switched = {}   -- conversation key -> opened by a real switch, and what plays there is not decided yet
 M.HELD_TRIES, M.HELD_WAIT_MS = 25, 200
---- With autoplay off a switch in voice control says that new messages wait, or that nothing is new (the core's rule). 🧑 2026-12-27 "After switching to an agent, it just was silent."
+--- With autoplay off a switch in voice control says that new messages wait, or that nothing is new (the core's rule). A switch is thus never silent.
 --- A spoken "switch to" is still open as a command when the thread opens: asked again until it is over. Not after a live update, nor without voice control.
 function M.tell_held(conversation, n_unread, tries)
     local hf = require("zulip.handsfree")
@@ -341,8 +341,8 @@ function M.tell_held(conversation, n_unread, tries)
     end
 end
 
---- What to play after a switch to `conversation` (buffer `buf`), given its unread messages from others. The rule is the voice core's (`app.rs` `after_switch`,
---- 🧑 2026-12-13): a reading of this thread cut off earlier goes on; else the unread play; else "nothing new". Runs once per open (`resume_on_load`),
+--- What to play after a switch to `conversation` (buffer `buf`), given its unread messages from others. The rule is the voice core's (`app.rs` `after_switch`):
+--- a reading of this thread cut off earlier goes on; else the unread play; else "nothing new". Runs once per open (`resume_on_load`),
 --- from the cached messages when the buffer was shown before, else when the first load arrives; later loads only add new unread (`player.autoplay`).
 function M.decide_playback(buf, conversation, unread_others)
     local hf = require("zulip.handsfree")
@@ -379,7 +379,7 @@ end
 --- Render `messages` (oldest first) as the conversation's buffer, playing and placing views as a load does.
 --- `entering` is the window being switched into; `quiet` renders a buffer nobody is looking at without deciding playback.
 --- Message ids that were deleted (or moved away): a load never brings them back.
--- 🧑 2026-12-04 "amh's message replacement is broken, I see every version": amh deletes the old message and posts a new one; deletes were never heard.
+-- A replaced message must not stay beside its new version: amh deletes the old message and posts a new one; deletes were never heard.
 M.deleted = {}
 
 local function without_deleted(messages)
@@ -394,7 +394,7 @@ local function apply_untracked(conversation, buf, messages, entering, quiet)
     local was_following = player.is_following(buf)
     local before = M.shown[buf]
     local newest_before = vim.b[buf].zulip_newest_id
-    -- 🧑 "don't scroll when new messages appear": note which message each window's cursor and top line are in.
+    -- New messages must not scroll the view: note which message each window's cursor and top line are in.
     local views = {}
     if before then
         for _, win in ipairs(vim.fn.win_findbuf(buf)) do
@@ -415,10 +415,10 @@ local function apply_untracked(conversation, buf, messages, entering, quiet)
         local _, arrived = reads.reload(before and ids(before.messages) or nil, ids(messages), nil)
         for _, id in ipairs(arrived) do new[id] = true end
     end
-    -- 🧑 "Don't show messages I sent as unread"
+    -- The human's own messages never show as unread.
     for _, message in ipairs(messages) do
         if not vim.list_contains(message.flags, "read") and not (api.account and message.sender_id == api.account.user_id) then
-            -- 🧑 2026-12-10 "the agent's message that previously played gets played again": a new message the core counts as the repost of a heard one is read already
+            -- So that a heard message is not played again, a new message the core counts as the repost of a heard one is read already
             if new[message.id] and reads.arrived_new(buf, message) then
                 reposted[#reposted + 1] = message.id
                 message.flags = vim.list_extend(vim.list_slice(message.flags or {}), { "read" })
@@ -428,11 +428,11 @@ local function apply_untracked(conversation, buf, messages, entering, quiet)
             end
         end
     end
-    -- 🧑 "Can't tell where new messages start"
+    -- The start of the new messages is marked.
     -- Marking read clears the unread flags, so the marker's message is kept across reloads.
     vim.b[buf].zulip_new_id = unread[1] or vim.b[buf].zulip_new_id
     local site = api.account and api.account.site
-    -- 🧑 2026-12-03 "never re-render the whole buffer after a send or an event": when the shown messages are the same ones with newer after them,
+    -- Sending and events must not re-render everything: when the shown messages are the same ones with newer after them,
     -- only the new messages' lines are appended (a full render of 300 messages took 0.7-1.7 s).
     local lines, new_row, spans
     local n_old = before and #before.messages or 0
@@ -527,7 +527,7 @@ local function apply_untracked(conversation, buf, messages, entering, quiet)
         end
         M.mark_seen(buf, win)
     end
-    -- 🧑 "The cursor still does not move": a reading autoplay started during this reload did not exist at `was_following`, but the view restore above moved the cursor off its first chunk too
+    -- The cursor stayed where it was: a reading autoplay started during this reload did not exist at `was_following`, but the view restore above moved the cursor off its first chunk too
     player.refollow(buf, was_following or player.is_following(buf))
 end
 
@@ -536,8 +536,7 @@ local function apply(conversation, buf, messages, entering, quiet)
 end
 
 --- What the human waits for shows at once: "loading…" at the end of the buffer (the buffer's own text when it is empty). `M.stop_waiting(buf)` removes it when the fetch answers.
---- The core's waiting sound plays meanwhile when the thread shown is empty until then, in voice control only: 🧑 "[Neovim] would play the loading sound when switching threads even when
---- voice control is off"; 🧑 2026-12-27 "If it's loading, it should play loading sound".
+--- The core's waiting sound plays meanwhile when the thread shown is empty until then, in voice control only.
 local ns_wait = vim.api.nvim_create_namespace("zulip_loading")
 local waits = {}
 --- Tells the core whether the thread shown is being fetched for the first time: at every change of the thread shown, of its fetch and of voice control.
@@ -630,7 +629,7 @@ function M.load(conversation)
         if not valid(buf) then
             return
         end
-        -- 🧑 2026-12-19 "replay the previous message ... when the connection is unstable": a message deleted while the event queue was lost is gone from the history;
+        -- On a poor connection an old version could be played: a message deleted while the event queue was lost is gone from the history;
         -- which shown ones are gone is the core's (`reads::reload`, the web's rule), and its replacement then counts read
         local shown = M.shown[buf]
         if shown and #reply.messages > 0 then
@@ -727,7 +726,7 @@ function M.on_update(event)
     return false
 end
 
---- 🧑 2026-12-02 "a thread marked unread shows its new messages only after ~20 s when opened": a message event carries the whole message,
+--- So that opening an unread thread needs no wait: a message event carries the whole message,
 --- so it goes into its conversation's cached render the moment it arrives (shown or not); opening then needs no fetch.
 function M.on_message(event)
     local message = event.message
@@ -796,7 +795,7 @@ function M.fetch_newer(conversation)
             return M.load(conversation)   -- keeps the indicator until its answer
         end
         M.stop_waiting(buf)
-        -- 🧑 2026-12-03 "sending now duplicates what I send in display": the event of the sent message can land while this fetch is in flight,
+        -- A sent message must not show twice: the event of the sent message can land while this fetch is in flight,
         -- so a message already shown is never added twice
         local merged = vim.list_slice(M.shown[buf].messages)
         local have = {}
@@ -853,7 +852,7 @@ end
 
 --- Send the compose buffer `buf`, then close it and reload the conversation. The voice core's queue (`outbox.lua`) decides when to post, check or wait.
 local function send(buf)
-    -- 🧑 2026-12-01 "the message got stuck in the input box and could not send when pressing enter": the buffer variable was nil (conversation.lua:454);
+    -- A typed message could stay stuck, the enter key doing nothing: the buffer variable was nil;
     -- the Lua-side map is the source, then the registered compose buffers, then the conversation open.
     local conversation = M.compose_of[buf] or vim.b[buf].zulip_conversation
     if not conversation then
@@ -861,7 +860,7 @@ local function send(buf)
             if compose_buf == buf then conversation = M.convs[key] end
         end
     end
-    -- 🧑 2026-12-02 "It mismatches which agent it displays versus which agent I'm sending to": never guess the target from the conversation open now
+    -- The agent shown and the agent sent to must match: never guess the target from the conversation open now
     if not conversation then
         return fail("no conversation for this compose buffer")
     end
@@ -879,11 +878,11 @@ local function send(buf)
     if not loaded then
         return fail(load_err)
     end
-    -- read_by_sender: a message posted through the API is otherwise unread for its own sender, which kept threads unread in the web app (633 such messages, 2026-11-29)
+    -- read_by_sender: a message posted through the API is otherwise unread for its own sender, which kept threads unread in the web app
     local params = conversation.stream_id
             and { type = "stream", to = conversation.stream_id, topic = conversation.topic, content = content, read_by_sender = true }
         or { type = "direct", to = conversation.user_ids, content = content, read_by_sender = true }
-    -- 🧑 2026-12-03 "I press send and it just hangs ... should just be async": at once the compose box goes away and the text shows in the conversation as
+    -- A send never blocks: at once the compose box goes away and the text shows in the conversation as
     -- "sending…"; the post goes ahead of every queued call; the outcome only changes that mark.
     local echo = { content = content, status = "sending" }
     local rejected, started = false, vim.uv.now()
@@ -922,7 +921,7 @@ local function send(buf)
         end
     end
     vim.b[buf].zulip_sending = true
-    -- never refused as a repeat: the same short answer to two questions was reported as sent and never posted (playtest 2026-12-23); a reply goes once by the core's ledger,
+    -- never refused as a repeat: the same short answer to two questions was reported as sent and never posted; a reply goes once by the core's ledger,
     -- a typed message by `zulip_sending` and the emptied box
     local err = require("zulip.outbox").submit(item, false)
     if rejected or err then
@@ -1038,7 +1037,7 @@ function M.compose(conversation, quoted, refused, separate)
     end
 end
 
---- 🧑 (web) "web interface cannot do uploads", and parity: upload the file `path` and put its link in the compose buffer `buf` at the end.
+--- As in the web app: upload the file `path` and put its link in the compose buffer `buf` at the end.
 function M.upload(buf, path)
     path = vim.fn.expand(path)
     if vim.fn.filereadable(path) == 0 then
@@ -1077,7 +1076,7 @@ local function open_tag(tag)
     return target ~= nil
 end
 
---- 🧑 "jump to the conversation on gf on a tag"
+--- Following a tag with `gf` opens its conversation.
 --- Open the channel topic named by the tag under the cursor; otherwise run the built-in `gf`.
 function M.goto_tag()
     local word = vim.fn.expand("<cWORD>")
@@ -1097,7 +1096,7 @@ function M.goto_tag()
     end, missing)
 end
 
--- 🧑 "The agent switching control should also work in nvim"
+-- Agents switch the conversation in Neovim too.
 --- Follow the last `[switch: TASK]` line in the new `messages` of `buf`, in the window showing it:
 --- at once, or after the reading in progress ends. An unknown task only warns.
 function M.switch_to(buf, messages)
@@ -1135,7 +1134,7 @@ M.resume_on_load = {}   -- conversation key -> the next load (from an open) may 
 --- THE conversation the human is on. The display, the playback and the reply target all read it (`M.current`; the hands-free context is `M.context()`), and this is the only
 --- place that changes it, for every way of getting there (an open, `:b`, a picker, a window). It is atomic: the previous one is remembered, and
 --- playback of any other buffer stops before anything of the new one starts (a held or half-loaded reading of the old thread used to stay `player.run`).
---- 🧑 2026-12-02 "After switching to the kitchen cleanup thread the display showed it, but weather_viz kept playing and replies still went to weather_viz".
+--- So the thread shown, the one playing and the one replies go to are always the same.
 function M.set_current(conversation)
     if M.current and M.current.key ~= conversation.key then
         M.previous = M.current
@@ -1149,7 +1148,7 @@ function M.set_current(conversation)
     end
 end
 
---- 🧑 2026-12-27 "on Neovim, once I press. Space OZ, I would like to be restored to the previous. In basically, what the thread was before I left. After I started up.":
+--- After a restart the first toggle goes back to where the human was:
 --- the thread shown last, kept on disk at every change and again at exit (of several Neovims, the one closed last counts), opened again by the first `keys.toggle` of the next one.
 local function last_path() return vim.fs.joinpath(vim.fn.stdpath("state"), "zulip_last_thread.json") end
 function M.save_last(conversation)
@@ -1173,12 +1172,12 @@ function M.context()
 end
 
 function M.open(conversation)
-    -- 🧑 "make the urgent channels just redirect the human to the real channels": an urgent-channel conversation opens the agent's AMH thread
+    -- Urgent channels only lead to the real ones: an urgent-channel conversation opens the agent's AMH thread
     do
         local real = require("zulip.handsfree").redirect(conversation)   -- the core's choice (`redirect_of`)
         if real then
             voice.log("conversation: urgent thread %s redirected to %s", conversation.name, real.name)
-            -- 🧑 "correctly mark that redirection as already being read, which would make it so that it does not redirect again": the urgent thread counts as read
+            -- The redirect counts as read, so it happens only once: the urgent thread counts as read
             if config.mark_read and conversation.stream_id then
                 api.request("POST", "/messages/flags/narrow", { anchor = "newest", num_before = 1000, num_after = 0, op = "add", flag = "read",
                     narrow = { { operator = "channel", operand = conversation.stream_id }, { operator = "topic", operand = conversation.topic } } }, function(err)
@@ -1192,9 +1191,9 @@ function M.open(conversation)
     end
     M.announce[conversation.key] = not M.reopening and not (M.current and M.current.key == conversation.key)   -- only a real switch is announced, not a reload or a reopen of the thread shown
     M.switched[conversation.key] = M.announce[conversation.key]
-    M.resume_on_load[conversation.key] = true   -- 🧑 2026-12-01 "After switching. If autoplay is on, of course it should automatically play": every open, also one landing back on the same thread
+    M.resume_on_load[conversation.key] = true   -- with autoplay on, a switch plays: every open, also one landing back on the same thread
     M.set_current(conversation)
-    -- 🧑 URGENT "I presume I'm sending messages to the wrong agents too": the hands-free context was set only when a conversation's buffer was
+    -- Replies could go to the wrong agent: the hands-free context was set only when a conversation's buffer was
     -- first made, so after switching back to an existing buffer, voice replies went to the conversation opened last for the first time.
     -- It follows every open now: `M.context()` reads `M.current`, there is no second copy to keep in step.
     local buf = M.bufs[conversation.key]
@@ -1293,13 +1292,13 @@ function M.open(conversation)
         vim.keymap.set("n", "R", function()
             M.load(conversation)
         end, { buffer = buf, desc = "Reload" })
-        -- 🧑 "fix the problem where using buffer switching lands me at the top of each buffer instead of where I was": a reload while the buffer was
+        -- Switching buffers must not lose the spot by landing at the top: a reload while the buffer was
         -- hidden (a reply arriving after you switched away) replaces every line, which resets Neovim's remembered cursor to the top. Coming back
         -- to the buffer by any means (:b, :bnext, a picker, <C-^>) now restores the spot saved when you left it.
         local function floating(win)
             return vim.api.nvim_win_get_config(win).relative ~= ""
         end
-        -- 🧑 2026-12-02 "It mismatches which agent it displays versus which agent I'm sending to": entering this conversation by any means (:b, a picker, a window)
+        -- The agent shown and the agent sent to must match: entering this conversation by any means (:b, a picker, a window)
         -- makes it the current one, so voice replies and commands go to the agent shown, not to the one last opened through the plugin
         vim.api.nvim_create_autocmd("BufEnter", {
             buffer = buf,
@@ -1327,7 +1326,7 @@ function M.open(conversation)
                 end
             end,
         })
-        -- 🧑 switching with fzf-lua still landed at the top: its buffer previewer shows this buffer in a floating window at line 1, and that
+        -- Switching with fzf-lua needs care: its buffer previewer shows this buffer in a floating window at line 1, and that
         -- window's position overwrote the saved spot. Only normal (non-floating) windows save or restore the spot.
         vim.api.nvim_create_autocmd({ "BufLeave", "BufWinLeave" }, {
             buffer = buf,
@@ -1361,10 +1360,10 @@ function M.open(conversation)
     end
     vim.api.nvim_win_set_buf(0, buf)
     M.entering[buf] = vim.api.nvim_get_current_win()
-    -- 🧑 2026-12-02 "switching is slower than the web app": the web app shows and plays from its cache and refreshes behind; so do we.
+    -- Switching must be as quick as in the web app: the web app shows and plays from its cache and refreshes behind; so do we.
     -- The buffer already holds the last render; what to play is decided now from the cached messages, and the fetch only refreshes.
     local cached = M.shown[buf]
-    -- 🧑 2026-12-02 "in voice control mode the plugin doesn't say which agent it switched to"; 🧑 2026-12-27 "As soon as it registers, and opens up that thread, it should say, now at agent":
+    -- The agent switched to is said as soon as its thread opens,
     -- before anything is loaded or read, as the web app does
     local hf = require("zulip.handsfree")
     M.announce[conversation.key] = M.announce[conversation.key] and hf.on and not voice.session and not hf.reply

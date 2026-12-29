@@ -1,5 +1,4 @@
--- 🧑 2026-12-12 "There's this notification sound that is something went wrong. That's useless." and "all the problems should be sentences instead of. Beeping":
--- "previous conversation" with none and "next conversation" with no other one are said as sentences by the core (cues `no_previous`, `no_other`);
+-- Problems are spoken as sentences, not beeps: "previous conversation" with none and "next conversation" with no other one are said as sentences by the core (cues `no_previous`, `no_other`);
 -- the generic `error` cue plays nothing at all. `ZULIP_VOICE_CORE_LIB=... nvim --headless -u NONE -l tests/problem_cues.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())

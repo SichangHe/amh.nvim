@@ -1,5 +1,4 @@
--- 🧑 2026-12-22 "The web app has the habit of random. Playing loading sound. I think the Neovim plugin does the same thing. It's just idle.":
--- an event raised while the plugin carries out a step's actions (here the player says "no longer loading" from inside the start of the waiting sound) waits for the rest of
+-- An event raised while the plugin carries out a step's actions (here the player says "no longer loading" from inside the start of the waiting sound) waits for the rest of
 -- that step. Run at once, the core's `stop_sound` for it came before the waiting sound started, and the ringback then played on, stopped by nothing.
 -- `ZULIP_VOICE_CORE_LIB=path/to/libvoice_core.so nvim --headless -u NONE -l tests/nested_stop.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

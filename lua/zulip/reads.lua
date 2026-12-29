@@ -30,7 +30,7 @@ local function step(tag, id, thread, read, at, text)
 end
 
 --- Shows the ids read in every buffer (the cached flags a re-render reads, too: else the next event, the human's own reply, would show a heard message unread again
---- and it would be read again; human log 2026-12-11 16:35:34), sends the core's request, keeps its timer.
+--- and it would be read again), sends the core's request, keeps its timer.
 function run(o)
     M.pending = o.persist
     if #o.read > 0 then
@@ -59,7 +59,7 @@ function run(o)
         api.request("POST", "/messages/flags", { messages = ids, op = "add", flag = "read" }, function(err)
             require("zulip.voice").log("reads: marked %d read in %d ms%s", #ids, vim.uv.now() - began, err and (" (failed, the core asks again: " .. err .. ")") or "")
             vim.schedule(function() step(TAG.answered, nil, nil, not err) end)
-        end)   -- not "background": after a lost connection the retries had used up that half of the call cap, and a heard message stayed unread for a minute (playtest 2026-12-23)
+        end)   -- not "background": after a lost connection the retries had used up that half of the call cap, and a heard message stayed unread for a minute
     end
     return o.read
 end

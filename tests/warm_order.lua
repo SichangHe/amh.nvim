@@ -37,7 +37,7 @@ vim.wait(8000, function() return hf.on end, 20)
 vim.wait(600, function() return false end)   -- the poll sees beta
 conv.current = { key = "gamma", name = "gamma", n_unread = 0 }
 vim.wait(1500, function() return #chunks > 0 end, 20)
--- first the top of the list; a core that knows the thread shown at start (beta, `here`, zulip-voice 2026-12-19) warms the thread left after it
+-- first the top of the list; a core that knows the thread shown at start (beta, `here`, a newer core) warms the thread left after it
 check("warm renders 'Now on' of the top of the list that is not gamma", { said[1] }, { "Now on alpha" })
 check("warm renders the first chunks of the first unread message from others", { chunks[1] }, { 11 })
 local first = #said
@@ -60,7 +60,7 @@ vim.uv.now = real_now
 check("switch next goes to the thread the core named", opened, { "alpha" })
 hf.shutdown()
 -- every child (the fake speech engine) ends before Neovim does: a write still pending to its stdin is flushed during the exit, after Neovim gave SIGPIPE back
--- its default action, and the run died of it (exit 141 after "ok warm_order"; tests/all.sh under load, 2026-12-18), as in tests/loading_sound.lua
+-- its default action, and the run died of it (exit 141 after "ok warm_order"; tests/all.sh under load), as in tests/loading_sound.lua
 local me = vim.fn.getpid()
 vim.wait(5000, function()
     local left = vim.api.nvim_get_proc_children(me)

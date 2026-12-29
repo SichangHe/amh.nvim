@@ -1,5 +1,5 @@
 --- The sound being played right now (a prompt, a tone, the waiting sound). There is no queue here.
---- 🧑 2026-12-06 "the core owns every sound ... shells only play what the core tells them, and report when it finished. A cancel drains the queue at once":
+--- Every sound belongs to the core, and a cancel empties its queue at once:
 --- the voice core's one queue (`voice.rs`, action `sound`) decides the order, pauses the reading around a sound and drops what waits on a cancel;
 --- `handsfree.lua` carries those actions out through this file. `start(done)` begins a sound and returns a function that stops it; `done()` says it ended.
 local M = {}
@@ -8,7 +8,7 @@ local cur
 
 --- Play a sound at once. `opts.max_ms`: give up waiting for its end after this long (a sound that never reports its end must not hold the core's line).
 function M.play(opts, start)
-    -- 🧑 2026-12-22 "random playing loading sound ... just idle. Probably it doesn't even log it": a sound started over a playing one left the old one
+    -- A sound started over a playing one left the old one
     -- (e.g. the looping waiting sound) with no way to stop it: it played on, unlogged, for up to its max_ms. The old one now stops first.
     if cur and not cur.over then
         require("zulip.voice").log("audio: a new sound replaces one still playing: the old one stops")

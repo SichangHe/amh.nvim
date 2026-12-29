@@ -1,5 +1,5 @@
 --- Speech made on the laptop by `config.voice.local_tts` (works-tts: Kokoro on the GPU), instead of the voice service.
--- 🧑 "on the laptop, we should just do text to speech on the laptop, so we don't have the latency"
+-- Speech is made on the laptop itself to avoid the latency.
 -- One long-lived `wtts --lines DIR` (through `config.voice.via` when Neovim runs remotely) keeps the model loaded:
 -- each text line in, one WAV path out. The WAVs of a batch are joined into one bundle shaped like the service's.
 local config = require("zulip.config")
@@ -57,7 +57,7 @@ local function samples_of(wav)
 end
 local PCM16_MONO = "\1\0\1\0"
 --- A 32-bit float clip (what `wtts` writes) as 16-bit samples, held within full level (not a number: silence); any other clip as it is.
---- The guard, the lead-in and the fade below, and the joining, all work on 16-bit samples: on the float clips they did nothing (found 2026-12-23 by an agent on the M1's files).
+--- The guard, the lead-in and the fade below, and the joining, all work on 16-bit samples: on the float clips they did nothing.
 function M.to_16bit(wav)
     local f = wav.fmt
     local tag = u16(f, 1)
@@ -75,7 +75,7 @@ function M.to_16bit(wav)
     return { fmt = PCM16_MONO .. le32(rate) .. le32(rate * 2) .. "\2\0\16\0", data = ffi.string(to, n * 2), bytes_per_s = rate * 2 }
 end
 
---- 🧑 2026-12-23 "text to speech ... It makes these explosive sounds": a clip is looked at before it plays. Noise at full level (neighbouring samples `BURST` apart on average over 20 ms, which
+--- Against explosive noises, a clip is looked at before it plays. Noise at full level (neighbouring samples `BURST` apart on average over 20 ms, which
 --- no speech reaches) is silenced, half a sample at the end (it would turn all that is joined after it into noise) is dropped; both are logged, with the clip's peak.
 M.BURST = 12000
 function M.defuse(wav, what)
@@ -237,7 +237,7 @@ end
 
 --- Render one line of text on the laptop; `on_done(err, wav)`.
 local jobs = 0
---- 🧑 2026-12-17 "the Mac is warm": the engine keeps its model loaded (and some CPU) while idle; with voice control off it is stopped after
+--- To keep the machine cool: the engine keeps its model loaded (and some CPU) while idle; with voice control off it is stopped after
 --- `M.IDLE_MS` without a request (the next one starts it again). With voice control on it stays, so reading never waits for a model load.
 M.IDLE_MS = 10 * 60 * 1000
 local idle
@@ -321,7 +321,7 @@ local function render(text, on_done, traced, front)
         end
     end
     table.insert(e.pending, at, job)
-    -- 🧑 2026-12-20 "playing the waiting or loading sound while nothing is really loading" (log 18:49:15: a jump waited 3.2 s behind speech for the old spot):
+    -- The waiting sound must not play on while a jump waits behind speech for the old spot:
     -- the engine cannot cancel the job it is rendering, so when the one it renders is stale and a job is waited for, a fresh engine (ready in ~0.2 s) takes the queue
     if job.front and e.inflight and e.inflight.dead then
         log("local tts: job %d is waited for behind a stale job: restarting the engine", job.n)

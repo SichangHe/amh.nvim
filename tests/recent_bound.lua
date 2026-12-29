@@ -1,4 +1,4 @@
--- 🧑 2026-12-19 "I asked for recordings of the past few minutes ... obviously not gigabytes of them": a recorder that nobody rotates
+-- Recordings of recent voice stay small: a recorder that nobody rotates
 -- (no Neovim reads its list, as after a crash) keeps at most `WRAP` segment files. `nvim --headless -u NONE -l tests/recent_bound.lua`.
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local config, recent = require("zulip.config"), require("zulip.recent")

@@ -1,4 +1,4 @@
--- What a real `wstt record --join` wrote (LibriSpeech, public domain text; 2026-12-24), whole and cut at every byte: `nvim --headless -u NONE -l tests/stream_join.lua`.
+-- What a real `wstt record --join` wrote (LibriSpeech, public domain text), whole and cut at every byte: `nvim --headless -u NONE -l tests/stream_join.lua`.
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local CLEAR = "\r\27[2K"
 local A = "Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel. Nor is Mr. Quilter's manner less interesting than his matter."

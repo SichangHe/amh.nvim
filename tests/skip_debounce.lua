@@ -1,4 +1,4 @@
--- Taps in quick succession move the skip target; only the last one plays, after the core's debounce from the LAST tap (review 2026-12-12: each tap had
+-- Taps in quick succession move the skip target; only the last one plays, after the core's debounce from the LAST tap (found by review: each tap had
 -- its own timer, so taps at 0/200/400 ms loaded the target at 550 ms): `nvim --headless -u NONE -l tests/skip_debounce.lua`.
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local ok, core = pcall(require, "zulip.core")

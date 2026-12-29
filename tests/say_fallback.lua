@@ -1,4 +1,4 @@
--- 🧑 "Indicator sounds sometimes disappear": since the core says problems as sentences, a sentence that cannot be spoken (speech fails, e.g. "Connection lost." with the
+-- No cue is lost: since the core says problems as sentences, a sentence that cannot be spoken (speech fails, e.g. "Connection lost." with the
 -- voice service unreachable, or takes over 4 s) plays the notice tone instead, and the core hears its end; spoken speech plays no tone.
 -- `ZULIP_VOICE_CORE_LIB=... nvim --headless -u NONE -l tests/say_fallback.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

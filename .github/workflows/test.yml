@@ -1,5 +1,5 @@
 # The plugin updates itself only to commits whose runs here all succeed (lua/zulip/update.lua).
-# Both jobs run against the voice core library PUBLISHED as the release (not a fresh build): that is what the human's plugin downloads.
+# Both jobs run against the voice core library PUBLISHED as the release (not a fresh build): that is what users' plugins download.
 name: test
 on: [push, pull_request]
 permissions:

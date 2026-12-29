@@ -1,4 +1,4 @@
--- 2026-12-22: every recent-voice log got "recent voice: not kept (Audio request failed: HTTP 403)": Zulip lets the relay's bot fetch an upload only when a
+-- A recent-voice upload was not kept (HTTP 403 on the audio): Zulip lets the relay's bot fetch an upload only when a
 -- message it can see links it in its rendered Markdown, and the log request carried the upload only as the bare `audio` path (not a link).
 -- The request must carry `attachment = "[voice](<uri>)"` verbatim in its content: `nvim --headless -u NONE -l tests/recent_upload_link.lua`.
 vim.opt.rtp:prepend(vim.fn.getcwd())

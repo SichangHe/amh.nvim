@@ -178,7 +178,7 @@ function M.start(language, handlers, standby)
     end
     if standby and M.can("--standby") and M.can("done:") then vim.list_extend(cmd, { "--standby", standby }) else standby = nil end
     if config.voice.join and M.can("--join") then cmd[#cmd + 1] = "--join" end
-    -- 🧑 2026-12-26 "does not handle switching. Input devices automatically"
+    -- A change of input device must be followed by itself.
     if M.can("--device") then vim.list_extend(cmd, { "--device", M.device() }) end
     local tells_speech = M.can("--audio-to")
     local said = {}   -- the text of each committed segment

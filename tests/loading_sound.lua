@@ -1,4 +1,4 @@
--- The loading sound (2026-12-01; the voice core's since ABI 3, 2026-12-12): `nvim --headless -u NONE -l tests/loading_sound.lua`.
+-- The loading sound (the voice core's since ABI 3): `nvim --headless -u NONE -l tests/loading_sound.lua`.
 -- The player reports its audio loading to the core (tag 27 on when a load starts, off when it ends or the reading stops); the waiting sound plays only by the core's
 -- `sound <id> waiting` action, about 150 ms after the report (the core's timer 8), and stops the moment the audio is ready. The player has no timer of its own.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
@@ -82,7 +82,7 @@ do -- quick load: no sound
 end
 
 -- every child (the killed players) ends before Neovim does: a write still pending to a player's stdin is flushed during the exit, after Neovim gave SIGPIPE back
--- its default action, and the run died of it (exit 141, all checks passed; tests/all.sh under load, 2026-12-17)
+-- its default action, and the run died of it (exit 141, all checks passed; tests/all.sh under load)
 local me = vim.fn.getpid()
 vim.wait(5000, function()
     local left = vim.api.nvim_get_proc_children(me)

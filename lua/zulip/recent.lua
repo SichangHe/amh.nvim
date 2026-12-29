@@ -1,6 +1,6 @@
 --- Recent voice (`voice.recent`, `:ZulipVoiceRecent on|off`): a rolling recording of the microphone while voice control or dictation has it open,
 --- so `:ZulipVoiceLog` also sends the last few minutes of audio, and `:ZulipVoiceRecent` shows what was heard when, beside the playable segments.
---- 🧑 2026-12-15 "a rolling record, which drops older stuff. Do not take too much disk space ... at least five minutes."
+--- It drops what is old so as to take little disk space, and keeps no less than 5 min.
 --- `wstt record` owns the transcription and saves no audio, so a second `ffmpeg` records the same microphone (macOS lets both read it) into
 --- independent AAC segments of `SEGMENT_S` in `stdpath("state")/zulip_recent`. How many of the oldest to delete, and whether a log uploads them
 --- (not on a metered network), are the voice core's (`recent.rs`, `rc_*`), the same rules as the web app's.
@@ -117,7 +117,7 @@ function M.source()
 end
 
 --- The recording command: `voice.recent_input` (ffmpeg input arguments, e.g. for tests), else what wstt hears (`source`), else the microphone of `voice.device` through avfoundation.
---- 2026-12-26: avfoundation in ffmpeg 8 keeps one buffer and drops it when the next one comes; at 96 kHz more than half of the sound was missing from every file. wstt drops nothing.
+--- avfoundation in ffmpeg 8 keeps one buffer and drops it when the next one comes; at 96 kHz more than half of the sound was missing from every file. wstt drops nothing.
 function M.cmd(prefix, list, source)
     local input = config.voice.recent_input or source and { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", source }
     if not input then
@@ -132,7 +132,7 @@ end
 
 local function start()
     vim.fn.mkdir(M.dir(), "p")
-    pcall(require("zulip.guard").reap_recent, M.dir())   -- recorders and segments of Neovims that died: at every start, not once per Neovim (🧑 2026-12-19: 3.8 GB were left)
+    pcall(require("zulip.guard").reap_recent, M.dir())   -- recorders and segments of Neovims that died: at every start, not once per Neovim
     local t0 = now_ms()
     local prefix = "run" .. t0
     local r = { t0 = t0, source = M.source(), list = vim.fs.joinpath(M.dir(), prefix .. ".csv"), seen = 0 }
@@ -167,7 +167,7 @@ local function finish()
     if run.asked > (run.source and 3 or 10) then job:kill(9) end
 end
 
---- 2026-12-29: ffmpeg waited for good for a microphone that was gone (AirPods put away), and nothing said so. A muted microphone is no such case: it sends silence.
+--- ffmpeg can wait for good for a microphone that is gone, and nothing says so. A muted microphone is no such case: it sends silence.
 --- No finished segment for `STALL_SEGMENTS` segments: ffmpeg on the microphone is started again, at most `MAX_FAILURES` times in a row. One that reads from
 --- wstt is left alone: wstt opens the microphone again itself, and the recording goes on in the same file. When nothing helps, the user is told once.
 local function watch()

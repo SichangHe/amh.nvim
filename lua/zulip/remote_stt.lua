@@ -1,5 +1,5 @@
 --- Speech to text by the voice service while `voice.remote` is on (authored by agents unless marked 🧑).
---- 🧑 2026-12-27 "an option to use remote for. The S D T [STT] and T T S and so on ... They are draining the batteries and burning GPU like crazy."
+--- It spares the battery and the GPU of this machine.
 --- `wstt record --no-model` (from v0.12.18) keeps the microphone with echo cancellation and the small keyword spotter here, so the start word stays instant, and never loads the large
 --- model; what it hears comes through `--audio-to`. `voice.record` cuts that sound at pauses; a piece goes to the service only while the core needs words (input or command mode).
 --- Load here: the spotter, and Lua work for 10 frames of sound a second. With an older wstt speech to text stays local.

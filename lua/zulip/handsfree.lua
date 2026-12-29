@@ -87,7 +87,7 @@ end
 local function close_box(reply)
     if not reply.buf then return end   -- a command session has no compose box
     local now, here = vim.api.nvim_get_current_win(), require("zulip.conversation").current
-    -- the human opened another thread meanwhile, or works in a window of their own: they stay there (playtest 2026-12-23: the old thread came back, and every later reply went to it)
+    -- the human opened another thread meanwhile, or works in a window of their own: they stay there (else the old thread comes back, and every later reply goes to it)
     local back = reply.from_win
     if vim.api.nvim_win_get_buf(now) ~= reply.buf then back = now
     elseif here and reply.thread and here.name ~= reply.thread then
@@ -110,7 +110,7 @@ local function show(reply, text)
 end
 
 --- The hands-free context of the conversation that is current at this moment: replies and navigation always go there, never to a context remembered from an earlier one.
--- 🧑 2026-12-04 "Voice reply went to the conversation the human had left": `M.ctx` (set when voice control was switched on) went stale after a switch to a conversation opened for the first time.
+-- A voice reply could go to the conversation left before: `M.ctx` (set when voice control was switched on) went stale after a switch to a conversation opened for the first time.
 function M.context_now()
     return require("zulip.conversation").context() or M.ctx
 end
@@ -143,19 +143,19 @@ local AUTOPLAY = 2   -- `dict_send_now`: 1 resume reading, 2 autoplay
 --- At a session's start: what the core says follows it, from whether a reading plays now (read by the next `act.play`; any other reading act drops it).
 local function decide_after_session()
     local run = player.run
-    -- a hold (command mode, a switch) is not the human's stop: such a reading counts as playing and comes back ("randomly paused", 2026-12-04)
+    -- a hold (command mode, a switch) is not the human's stop: such a reading counts as playing and comes back (else it seems to pause at random)
     local playing = run ~= nil and not player.paused() and (player.held() or run.state == "playing" or run.state == "loading")
     local ok, f = pcall(function() return lib.dict_send_now end)
     after_session = ok and f(1, playing and 1 or 0) or nil
 end
 -- every ask for a reading (play, read from, navigate) is answered at the next poll, also when the player already plays: the core waits for that start
--- (else its wait ran out while the reading went on, and the reading played on unknown to it: voice core sim `fuzz_polling_shell`, 2026-12-18)
+-- (else its wait ran out while the reading went on, and the reading played on unknown to it: voice core sim `fuzz_polling_shell`)
 function act.play()
     was_playing = false
     local after = after_session
     after_session = nil
     -- what follows a reply or command session is the core's (`app.rs` `after_dictation`, as the web's `dict_send_now`/`dict_finish`): the reading comes back only when
-    -- it was playing as the session opened, else autoplay. 🧑 2026-12-17 "still reads your last reply every time after I reply. Again.": the core's Play after a session
+    -- it was playing as the session opened, else autoplay. The last reply must not be read again after each reply: the core's Play after a session
     -- (asked because a run was loaded) continued a run the human had paused, or one held in a message already read, and the agent's last reply played again
     if player.run and after == AUTOPLAY then player.stop() end
     if player.run then
@@ -164,12 +164,12 @@ function act.play()
         local conv = require("zulip.conversation")
         local cur = conv.current
         local buf = cur and conv.bufs[cur.key]
-        -- 🧑 "it doesn't play even after I said resume. I see there are something to play": the autoplay rule (the core's "A", as the web's `navAsk('A')` and an arrival):
+        -- After "resume", what there is to play must play: the autoplay rule (the core's "A", as the web's `navAsk('A')` and an arrival):
         -- a reading cut off in an unread message goes on there, else the unread messages of this thread; never the core's "C", which also resumes a cut in a message already read
         if buf and not conv.read_unread(buf, cur) then
             voice.log("voice core: Play, but nothing to read in %s: the core is told so", cur.key)
-            -- 🧑 2026-12-22 "It's playing the loading sound. Again, and it's not doing anything. No message is being played, or is to be played." (nvim 22:13:25-22:13:50:
-            -- the core believed something was unread, asked every 3 s and played the waiting sound): the answer "nothing to read" is the end of the reading, with nothing more
+            -- The waiting sound must not play with nothing to play (the core believed something was unread, asked every 3 s and played the waiting sound):
+            -- the answer "nothing to read" is the end of the reading, with nothing more
             M.step(TAG.chunk_ended, "", 0)
         end
     end
@@ -180,7 +180,7 @@ function act.read_from(a)
     if conv.current then conv.read_message_from(conv.current, a.id, a.chunk) end
 end
 -- the core now believes nothing plays: the next poll that sees the reading play reports it as a start (else a chunk the core paused and played again between
--- two polls looked unchanged, the core's `Play` was never answered and the reading went on unknown to it: voice core sim `fuzz_polling_shell`, 2026-12-18)
+-- two polls looked unchanged, the core's `Play` was never answered and the reading went on unknown to it: voice core sim `fuzz_polling_shell`)
 function act.pause() was_playing = false if player.run and not player.paused() then player.toggle_pause() end end
 local function now_on(name) -- "Now on X": the topic without its channel
     return "Now on " .. ((name:match("([^>]*)$") or name):gsub("^%s+", ""):gsub("[_>]", " "))
@@ -188,7 +188,7 @@ end
 local last_sound, stopped_sound   -- ids: the sound the core asked for last, and the one it stopped last
 function act.sound(a)
     last_sound = a.id
-    -- 🧑 2026-12-13 "it doesn't play. starting indicator sound some of the times": every sound is logged when the core asks for it and when it ends, so a missing one shows
+    -- A starting sound can go missing: every sound is logged when the core asks for it and when it ends, so a missing one shows
     local what = a.waiting and "waiting" or a.earcon and ("earcon " .. a.earcon) or a.urgent and ("urgent " .. a.urgent.topic) or a.announce and ("announce " .. a.announce) or ("say " .. words(a.say))
     voice.log("sound %d: %s", a.id or 0, what)
     local done = function() voice.log("sound %d ended", a.id or 0); M.step(TAG.sound_done, "", a.id) end
@@ -200,7 +200,7 @@ function act.sound(a)
     end
     local text = a.announce and now_on(a.announce) or words(a.say)
     if text == "" then return done() end
-    -- 🧑 "Indicator sounds sometimes disappear": speech that fails or times out (e.g. "Connection lost." with the voice service unreachable) becomes a tone, never silence
+    -- An indicator sound must not vanish: speech that fails or times out (e.g. "Connection lost." with the voice service unreachable) becomes a tone, never silence
     voice.say(text, function(ok) if ok == false and stopped_sound ~= a.id then voice.log("voice core: %q could not be spoken: a tone instead", text); voice.play_earcon("notice", done) else done() end end, a.announce and function() M.step(TAG.announce_ready, a.announce) end)
 end
 function act.warm(a) -- the core's `Warm`: "Now on X" of the next and previous thread, made ahead
@@ -218,7 +218,7 @@ end
 function act.stop_sound() stopped_sound = last_sound voice.log("sound stopped by the core"); voice.stop_making(); require("zulip.audio").cancel() end   -- the sound playing ends and reports its `SoundDone`; what waited was dropped by the core
 function act.capture_from(a) voice.log("voice core: command capture from %d ms (the stream keeps everything said after the command word)", a.ms) end
 --- The reply of the conversation shown now: when the human or a redirect switched agents mid-reply, the old box gets its own text back and a new reply opens in the shown one.
---- 🧑 "the agent shown always equals the agent a reply is sent to"
+--- A reply is always sent to the agent shown.
 local function follow_shown()
     local reply = M.reply
     if not reply or not reply.ctx then return reply end
@@ -232,7 +232,7 @@ local function follow_shown()
     end
     return M.reply
 end
--- 🧑 2026-12-14 "the preview should be moved to core, and then each app will have different ways to show": what the microphone heard, in the command line, also with no reply open
+-- The core owns the preview, and each app shows it its own way: what the microphone heard, in the command line, also with no reply open
 function act.heard(a)
     M.heard = a.text
     local w = math.max(20, vim.o.columns - 12)
@@ -250,7 +250,7 @@ local function replayed(text)
     vim.notify("zulip voice: not sent a second time: " .. text, vim.log.levels.WARN)
     return true
 end
---- Sends `text` to the thread the core names, which is not the one shown. 🧑 2026-12-19 "things get sent to the wrong thread": never to the one shown instead.
+--- Sends `text` to the thread the core names, which is not the one shown.
 local function send_to(name, text)
     if replayed(text) then return end
     local listed = name:gsub("^urgent > ", "urgent · ")   -- as `push_threads` names it
@@ -262,13 +262,13 @@ end
 --- Late speech of a reply sent by hand, for the thread that reply went to (audio, `a.utts`, only from shells that record clips: see `act.unheard`).
 function act.send_late(a) if a.text ~= "" then send_to(a.thread, a.text) end end
 function act.send(a)
-    -- 🧑 2026-12-19 "things get sent to the wrong thread": the core names the thread the end word was heard in; a reply dictated there goes there, not to a thread opened since
+    -- So that no reply is misdirected, the core names the thread the end word was heard in; a reply dictated there goes there, not to a thread opened since
     local reply = (M.reply and a.thread and a.thread ~= "" and M.reply.thread == a.thread) and M.reply or nil
     local here = require("zulip.conversation").current
     if not reply and a.thread and a.thread ~= "" and here and here.name ~= a.thread then return send_to(a.thread, a.text) end   -- it ended before its last words were there, and another thread was opened
     reply = reply or follow_shown()
     if not reply or not reply.buf then
-        -- one step ended command mode, opened the reply and sent it: it never had a box (playtest 2026-12-23: "attention, yes please, tomato" said in command mode was lost)
+        -- one step ended command mode, opened the reply and sent it: it never had a box (a whole reply said in command mode would be lost)
         open_reply(false)
         reply = M.reply
     end
@@ -287,7 +287,7 @@ function act.switch_back()
 end
 function act.switch_next(a)
     local current = require("zulip.conversation").current
-    -- 🧑 "It should switch to the top of the list ... not the one after the agent on the list ... the next highest priority thing"
+    -- A switch goes to the first thread listed, the most urgent one, not to the next one down.
     -- The core says where (the top of the list it was given that is not this thread); a core that names none (older) leaves it to the same rule here.
     -- (before its first thread change the core does not know the current thread: a name that is the current one is no answer)
     local row = a and a.text and a.text ~= "" and rows_by_name[a.text]
@@ -309,12 +309,12 @@ function act.navigate(a)
 end
 --- The core cut the recording at the end word and wants the utterance as a final transcript, to confirm the end.
 function act.flush()
-    -- 🧑 2026-12-04 "end sound, start sound, end sound, over and over": the stream recorder has no recording to cut; the end word is confirmed by the transcript that holds it
+    -- So that the start and end sounds do not loop: the stream recorder has no recording to cut; the end word is confirmed by the transcript that holds it
     -- (a partial or final the stream delivers by itself). Delivering the utterance here made a final without "tomato", which the core took for "not confirmed".
     voice.log("voice core: flush (the stream delivers the transcript by itself)")
 end
 function act.upload_log() voice.send_log() end
-function act.autoplay(a) vim.cmd("ZulipAutoplay " .. (a.text == "1" and "on" or "off")) end   -- 🧑 2026-12-27 "What's the command to toggle autoplay? In voice control."
+function act.autoplay(a) vim.cmd("ZulipAutoplay " .. (a.text == "1" and "on" or "off")) end   -- autoplay is toggled by voice too
 function act.notify(a)
     if a.prompt.key == "ignored" then return voice.log("voice control: ignored %q (no start word)", a.prompt.args[1]) end
     if a.prompt.key == "unrecognized" then return vim.notify(("zulip voice: heard %q, not a command. Say help for commands."):format(a.prompt.args[1])) end
@@ -331,7 +331,7 @@ function act.log(a) voice.log("voice core: %s", a.text) end
 
 --- One event to the core; carries out the actions it returns and follows the session's open/close.
 local step_now
---- 🧑 2026-12-22 "random. Playing loading sound ... It's just idle": an event raised while a step's actions are carried out (the player reports at once, a sound ends at once)
+--- So that no sound plays on while idle: an event raised while a step's actions are carried out (the player reports at once, a sound ends at once)
 --- waits for the rest of them. Run at once, its `stop_sound` came before the outer step's waiting sound started, and that sound then played on, stopped by nothing.
 local stepping, raised = 0, {}
 function M.step(tag, text, a, b, c, d)
@@ -344,7 +344,7 @@ function M.step(tag, text, a, b, c, d)
     while stepping == 0 and #raised > 0 do local r = table.remove(raised, 1); M.step(r[1], r[2], r[3], r[4], r[5], r[6]) end
 end
 --- The core hears of a thread opened by hand a moment later, when its reading may play already: its "pause" (the old thread's reading) and "play" would then cut the first words and say
---- them twice (playtest 2026-12-24). With no sound asked before the play, that reading just goes on; `watch` tells the core that it plays.
+--- them twice. With no sound asked before the play, that reading just goes on; `watch` tells the core that it plays.
 local function keep_new_reading(recs)
     local conv, run = require("zulip.conversation"), player.run
     if not run or player.paused() or player.held() or not conv.current or run.buf ~= conv.bufs[conv.current.key] then return recs end
@@ -368,7 +368,7 @@ function step_now(tag, text, a, b, c, d)
     local open, was_open = bit.band(after, STATE.session) ~= 0, bit.band(before, STATE.session) ~= 0
     local command = bit.band(after, STATE.command) ~= 0
     if open and not was_open then decide_after_session() open_reply(command)
-    -- one step can end a command session and open a reply (a sentence said in command mode, the command "restore"): without its box the reply was sent nowhere (2026-12-23)
+    -- one step can end a command session and open a reply (a sentence said in command mode, the command "restore"): without its box the reply was sent nowhere
     elseif open and not command and M.reply and M.reply.command then open_reply(false) end
     local recs = n > 0 and vim.split(out, "\30", { plain = true }) or {}
     if tag == TAG.thread then recs = keep_new_reading(recs) end
@@ -408,7 +408,7 @@ local function sync_dictating()
 end
 
 --- The human paused (`on`) or resumed the reading by hand: the core is told, so that it starts nothing over the pause. It took the pause for a chunk that ended and answered
---- Play, which undid it within 0.1 s (playtest 2026-12-23).
+--- Play, which undid it within 0.1 s.
 function M.human_pause(on)
     if M.on and lib then M.step(TAG.tap, "", on and 2 or 3) end
 end
@@ -424,7 +424,7 @@ local function sync_thread()
     local cur = require("zulip.conversation").current
     if cur and cur.key ~= last_key then
         if cur.name then rows_seen[cur.name] = cur end
-        -- the list's count: the one kept in `cur` is from when the thread was first opened (playtest 2026-12-23: "switch back" to a thread cut off while it was read, read nothing)
+        -- the list's count: the one kept in `cur` is from when the thread was first opened (else "switch back" to a thread cut off while it was read reads nothing)
         local row = vim.iter(require("zulip.sidebar").rows or {}):find(function(r) return r.key == cur.key end) or cur
         if last_key then push_threads(); M.step(TAG.thread, cur.name or "", (row.n_unread or 0) > 0 and 1 or 0)
         else M.step(TAG.here, cur.name or "") end   -- the thread shown at start: a reply's end word binds the reply to it (core `Act::Send`)
@@ -445,13 +445,13 @@ local function watch()
     if playing and was and run ~= was_run then M.step(TAG.chunk_ended, "", 1) was = false end
     was_run = run
     if playing and not was then M.step(TAG.chunk_started) elseif (not playing and was) or (not playing and content ~= had) then M.step(TAG.chunk_ended, "", content and 1 or 0) end   -- also when reading appears or goes while nothing plays (held): the core resumes it after a session
-    if run and player.held() then   -- 🧑 2026-12-04 "switching agents makes playback pause": the core releases a hold whose reason is gone for 2 s
+    if run and player.held() then   -- switching agents must not leave the reading paused: the core releases a hold whose reason is gone for 2 s
         player.watch_holds(require("zulip.audio").current() ~= nil or M.sound_busy(), voice.session ~= nil or M.reply ~= nil)
     end
     sync_thread()
 end
 
---- The command and the cancel word in use. 🧑 2026-12-23 "I guess it makes sense to swap": the spotter misses "potato" 4 times in 10, "tornado" 1 in 8. One word cannot be both
+--- The command and the cancel word in use. The two are swapped since the spotter misses "potato" 4 times in 10, "tornado" 1 in 8. One word cannot be both
 --- (a setup that names only one of them, from before the swap): the defaults then, as in the web app.
 function M.control_words()
     local v = config.voice
@@ -463,7 +463,7 @@ function M.push_config()
     local v = config.voice
     local command, cancel = M.control_words()
     local lines = { "start=" .. (v.start_word or "attention"):lower(), "command=" .. command, "end=" .. (v.end_word or "tomato"):lower(),
-        "cancel=" .. cancel, "autoplay=" .. (v.autoplay and 1 or 0), "long_silence_ms=" .. math.floor((v.long_silence_s or 20) * 1000) }   -- 🧑 "after a switch, if autoplay is on ... the core sends Play": the core decides, not the shell (whose autoplay was skipped while the command session's reply was still open)
+        "cancel=" .. cancel, "autoplay=" .. (v.autoplay and 1 or 0), "long_silence_ms=" .. math.floor((v.long_silence_s or 20) * 1000) }   -- after a switch with autoplay on, the core decides, not the shell (whose autoplay was skipped while the command session's reply was still open)
     M.step(TAG.config, table.concat(lines, "\n"))
 end
 
@@ -498,7 +498,7 @@ function M.urgent(topic)
     M.step(TAG.urgent, topic)
 end
 
---- 🧑 2026-12-06 "the core owns every sound ... shells only play what the core tells them": a sound the plugin wants (`cue`: a tone by name, `announce`: "Now on X",
+--- Every sound is the core's and shells only play them: a sound the plugin wants (`cue`: a tone by name, `announce`: "Now on X",
 --- a problem by name, said as a sentence by the core) is an event of the core, which queues it behind what plays, pauses the reading around it, drops it while the human is in a session
 --- and cuts it for speech or a control word. They return false when the core library is older than that (`vs_owns_sounds`): the caller then plays at once, as before.
 local function owns(symbol)
@@ -511,18 +511,18 @@ local function owns(symbol)
     return true
 end
 local function owns_sounds() return owns("vs_owns_sounds") end
---- 🧑 "Playback cuts off mid-message while reading an agent's reply.": the shell stopped the speech of message `id` (sent by `sender`) at chunk `idx` because it was deleted;
+--- So that a reading does not just cut off mid-message: the shell stopped the speech of message `id` (sent by `sender`) at chunk `idx` because it was deleted;
 --- the core decides whether to wait for a replacement, and answers `read_from` or `play`. False when the core library is older (the reading just stays stopped).
 function M.deleted(id, sender, idx) if not owns("vs_replaces") then return false end was_playing = false M.step(TAG.deleted, "", id, sender, idx) return true end
 --- A message arrived in the conversation shown (`here`); the core knows by its ids whether it replaces a deleted one.
---- `own`: the human wrote it: the core counts it as nothing to read (2 in `a`; a core from before this ignores it, which is as good). 🧑 2026-12-12 "still reads your last reply every time after I reply".
+--- `own`: the human wrote it: the core counts it as nothing to read (2 in `a`; a core from before this ignores it, which is as good). So the last reply is not read again after each one.
 function M.arrived(id, sender, here, own) if not owns("vs_replaces") then return false end M.step(TAG.message, "", here and (own and 2 or 1) or 0, id, sender) return true end
 function M.cue(kind) if not owns_sounds() then return false end M.step(TAG.cue, kind) return true end
--- The thread change goes first: told after the announce (by the next `watch` poll), it interrupted every sound and dropped the announce (e2e urgent_thread_opens_the_agent_thread, 2026-12-15)
+-- The thread change goes first: told after the announce (by the next `watch` poll), it interrupted every sound and dropped the announce (e2e urgent_thread_opens_the_agent_thread)
 function M.announce(name) if not owns_sounds() then return false end sync_thread() M.step(TAG.announce, name) return true end
 --- Facts the core turns into sounds (ABI 3, DESIGN.md "Redesign: one owner per state"): the shell reports, the core decides what is heard.
 --- `loading(on)`: the reading's audio is loading or retrying; the core plays its waiting sound after 150 ms (its timer 8), never offline, in a session or while dictating.
---- 🧑 2026-12-27 "If it's loading, it should play loading sound": in voice control also while a thread never shown before is fetched (`what` = "history"; the reading's audio else).
+--- The waiting sound plays whenever something loads: in voice control also while a thread never shown before is fetched (`what` = "history"; the reading's audio else).
 local loads, loading_told = {}, false
 function M.loading(on, what)
     loads[what or "audio"] = on or nil

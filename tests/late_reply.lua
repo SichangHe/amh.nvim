@@ -1,5 +1,5 @@
 -- A reply whose last words are transcribed after it ended, or after it was sent by hand, goes to the conversation it was said in, not to the one shown by then
--- (2026-12-26, found by review; 🧑 2026-12-19 "things get sent to the wrong thread"): `nvim --headless -u NONE -l tests/late_reply.lua`.
+-- (found by review): `nvim --headless -u NONE -l tests/late_reply.lua`.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local config = require("zulip.config")

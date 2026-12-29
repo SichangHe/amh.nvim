@@ -1,4 +1,4 @@
--- 🧑 2026-12-22 idle loading sound: a sound started over a playing one stops the old one. `nvim --headless -u NONE -l tests/sound_replaces.lua`
+-- No loading sound left playing while idle: a sound started over a playing one stops the old one. `nvim --headless -u NONE -l tests/sound_replaces.lua`
 vim.opt.rtp:prepend(".")
 local audio = require("zulip.audio")
 local stopped = 0

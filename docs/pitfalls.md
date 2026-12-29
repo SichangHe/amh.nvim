@@ -15,7 +15,7 @@ before you push: every open Neovim takes `main` within minutes
 - recordings of the user: a change of the recorder or of how long they are kept can delete them for good; ask the user first
 
 before you change the voice core's functions
-- LuaJIT ignores a second `ffi.cdef` of a function with another signature, without an error: after an update in place the old signature stays (tried Dec 29)
+- LuaJIT ignores a second `ffi.cdef` of a function with another signature, without an error: after an update in place the old signature stays (tried)
     - a new function may stay undeclared too, when the new core was loaded before the plugin commit that declares it (read in `core_refresh`, not tried): call it only behind `pcall`, with the old one as fallback
     - a changed signature gets a new function name; a new `ABI` number alone does not help a Neovim that is running
 
@@ -27,8 +27,7 @@ before you start a process or read its output
 - `vim.fn.writefile` waits for the disk: pass `"S"` for anything written on the way to a sound or a redraw
 
 before you write a test or a comment
-- text of the user is private and this repository is public: test texts are made up, never taken from logs or recordings; quote only what is about this plugin
-    - Dec 29: dictated research had to be removed from tests
+- text of the user is private and this repository is public: test texts are made up, never taken from logs or recordings; comments and docs say in plain words what must work, without quoting the user, dates or devices
 
 before you change sending or saved files
 - a message sent through the Zulip API is unread for its own sender: set `read_by_sender = true` on every new way of sending

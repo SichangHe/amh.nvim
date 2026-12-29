@@ -1,4 +1,4 @@
--- 🧑 2026-12-12 "[Neovim] would play the loading sound when switching threads even when voice control is off": fetching a thread on a switch is not loading audio
+-- Fetching a thread on a switch is not loading audio
 -- (nothing may be read). A switch whose fetch is slow shows "loading…" but plays no waiting sound and tells the core nothing is loading (no tag 27), with voice control off,
 -- with autoplay off and with autoplay on. `ZULIP_VOICE_CORE_LIB=... nvim --headless -u NONE -l tests/switch_no_loading_sound.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

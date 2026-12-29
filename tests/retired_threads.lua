@@ -1,4 +1,4 @@
---- The two lists (🧑 2026-12-25 "we should have two separate lists", "A thread should only be retired if we explicitly retire it"): `nvim --headless -u NONE -l tests/retired_threads.lua`.
+--- The two lists (a thread is retired only explicitly): `nvim --headless -u NONE -l tests/retired_threads.lua`.
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local api, sidebar, voice, conv = require("zulip.api"), require("zulip.sidebar"), require("zulip.voice"), require("zulip.conversation")
 local bad = false

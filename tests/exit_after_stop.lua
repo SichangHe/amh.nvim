@@ -1,7 +1,7 @@
--- Offline test (2026-12-18): `nvim --headless -u NONE -l tests/exit_after_stop.lua`.
--- Kept fixed: "tests/pause_after_start.lua died of SIGPIPE at exit" (2026-12-15, core/BUGS.md): quitting right after a stop, while the local speech engine
+-- Offline test: `nvim --headless -u NONE -l tests/exit_after_stop.lua`.
+-- Kept fixed: "tests/pause_after_start.lua died of SIGPIPE at exit" (core/BUGS.md): quitting right after a stop, while the local speech engine
 -- still had look-ahead work, exited 141 with no output. The plugin's exit hook (`require("zulip").leave`, run at VimLeavePre) ends the engine first.
--- Runs a child nvim that reads, stops and exits at once, many times: every exit must be 0 (without the hook: SIGPIPE in 10 of 10 runs on the M1, 2026-12-18).
+-- Runs a child nvim that reads, stops and exits at once, many times: every exit must be 0 (without the hook: SIGPIPE in 10 of 10 runs on a Mac).
 if vim.env.EXIT_AFTER_STOP_CHILD then
     vim.env.XDG_STATE_HOME = vim.fn.tempname()
     vim.opt.rtp:prepend(vim.fn.getcwd())

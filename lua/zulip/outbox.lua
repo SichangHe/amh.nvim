@@ -39,7 +39,7 @@ local step
 
 local act = {}
 -- The core takes 30 s without an answer (`POST_DEADLINE_MS`) for "it may have arrived", looks for the message and posts it again. A post that still waited for the call cap then
--- went out as well: the same reply twice (playtest 2026-12-23). One that has not started after `WAIT_MS` is withdrawn and reported as not sent; one that started ends within `POST_S`.
+-- went out as well: the same reply twice. One that has not started after `WAIT_MS` is withdrawn and reported as not sent; one that started ends within `POST_S`.
 local WAIT_MS, POST_S = 12000, 15
 function act.post(id)
     local it = items[id]
@@ -56,7 +56,7 @@ function act.post(id)
         over = true
         it.err = err
         it.fatal = err ~= nil and code ~= nil and not offline and code ~= "RATE_LIMIT_HIT"
-        -- 🧑 2026-12-04 "old messages are re-posted again and again": only an answer from Zulip itself is a refusal; no answer means the post may have arrived
+        -- So that no old message is sent twice: only an answer from Zulip itself is a refusal; no answer means the post may have arrived
         step(2, id, err and (it.fatal and 2 or (code == "RATE_LIMIT_HIT" and 1 or 3)) or 0, reply and reply.id or 0)
     end, POST_S, "send")
 end

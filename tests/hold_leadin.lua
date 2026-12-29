@@ -1,4 +1,4 @@
--- Offline tests (2026-12-02): `nvim --headless -u NONE -l tests/hold_leadin.lua`.
+-- Offline tests: `nvim --headless -u NONE -l tests/hold_leadin.lua`.
 -- (1) a reading started while input mode holds playback starts held and plays nothing until the release;
 -- (2) playback begins with silence (lead-in) so the first word is not lost to the device's start-up.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

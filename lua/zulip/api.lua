@@ -80,15 +80,15 @@ function M.connect(zuliprc, on_done)
 end
 
 --- Send a request as the connected account.
--- 🧑 "make it so that there's never a chance that the web app hits the rate limit ever": the key's 200 calls a minute are shared;
+-- The web app must never run into the rate limit: the key's 200 calls a minute are shared;
 -- Neovim's share is 60 (web page 100, voice relay 20), held by the voice core's Verus-checked cap.
--- Of these, `CALLS_FOR_SENDS` are kept for the human's own messages (playtest 2026-12-23: in a busy minute polls and loads used all 60, and a spoken reply waited 40 s).
+-- Of these, `CALLS_FOR_SENDS` are kept for the human's own messages (else polls and loads can use all 60 in a busy minute, and a spoken reply waits).
 local CALLS_PER_MIN = 60
 local CALLS_FOR_SENDS = 12
 local rate, send_rate
 --- Send a request as the connected account, once the call cap has a slot (it waits otherwise).
 --- Returns a job whose `kill(signal)` stops it, waiting or running; a stopped job answers `cancelled`.
--- 🧑 2026-12-02 "an unread thread shows its new messages only after 20 s": calls waited their turn behind the sidebar's refreshes.
+-- An unread thread was slow to show its new messages: calls waited their turn behind the sidebar's refreshes.
 -- `urgent` (what the human is waiting to see) takes the next slot ahead of every waiting normal call.
 local urgent_waiting = 0
 local waiting_n = 0
@@ -98,7 +98,7 @@ local function log(...)
 end
 
 --- Calls started in the current minute by path (ids folded to `:id`), logged once a minute; `M.counts` is the live tally.
--- 2026-12-05 two logs showed sends queued 43 s, polls 59 s, all returning together with no 429: the calls waited on this cap, unlogged.
+-- Sends and polls can wait tens of seconds on this cap with no 429 to show for it, hence this log.
 M.counts = { by_path = {}, total = 0, waited = 0 }
 local count_timer
 local function count(method, path, priority)

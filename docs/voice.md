@@ -4,9 +4,7 @@
 
 before you change something: [traps that no test catches](pitfalls.md)
 
-🧑 "We should separate out the voice services and allow the NeoVim Zulip plugin to also use it."
-🧑 "The agent switching control should also work in nvim"
-🧑 "Ideally, the experience would be similar to the web." (model: `agent_managers/zulip-voice/v2/design.md`)
+goal: voice as in the web app, agent switching included, on the same voice services (model: `agent_managers/zulip-voice/v2/design.md`)
 
 `lua/zulip/voice.lua`: service client and dictation; protocol `agent_managers/zulip-voice/service/protocol.md`
 - one event queue (`events.start` with `name = "voice"`, narrowed to the relay channel) delivers results and bundles
@@ -33,7 +31,7 @@ before you change something: [traps that no test catches](pitfalls.md)
 - `check` (`:ZulipVoiceCheck`): plays 0.3 s of silence, records 4 s, transcribes it, pings the service
 
 audio location: `play_cmd` and `record_cmd` run here, or where `voice.via` says
-- 🧑 "I run MVM on the client so that is not an issue": local is the default; `via` for a remote nvim
+- local is the default; `via` for a remote nvim
 
 tests: `tests/voice.lua` against the live service; speaker and microphone replaced by files and `ffmpeg`
 

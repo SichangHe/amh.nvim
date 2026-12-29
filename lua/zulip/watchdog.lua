@@ -1,5 +1,5 @@
 --- Main-loop watchdog: nothing on Neovim's main thread may block for long.
--- 🧑 2026-12-03 "I press send and it just hangs": a timer every 50 ms notes when it ran late, and `track` times named pieces of work,
+-- So that a hang (as on a send) can be traced: a timer every 50 ms notes when it ran late, and `track` times named pieces of work,
 -- so the log says what was running during a stall over STALL_MS, and any tracked piece over SLOW_MS.
 local M = {}
 local STALL_MS, SLOW_MS = 100, 30

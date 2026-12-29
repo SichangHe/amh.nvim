@@ -1,4 +1,4 @@
--- Voice against the live service: `ZULIPRC=<the human's zuliprc> nvim -l tests/voice.lua`.
+-- Voice against the live service: `ZULIPRC=<a zuliprc> nvim -l tests/voice.lua`.
 -- Posts only relay traffic to `voice-relay`. Needs `ffmpeg`; the speaker and the microphone are replaced by files.
 vim.env.XDG_STATE_HOME = vim.fn.tempname() -- settings saved by the tests stay out of the real state
 vim.opt.rtp:prepend(vim.fn.getcwd())
@@ -24,7 +24,7 @@ local with_footer = "Done the work.\n\npending item created:\n- Fix the thing\n-
 check("pending-item footers are not read", said(with_footer), { "Done the work.", "See you." })
 check("footer ranges", { voice.message(with_footer).footers, voice.footer_ranges({ "a", "pending items resolved:", "- x", "b", "Pending item deleted:", "pending thing" }) }, { { { first = 3, last = 5 } }, { { first = 2, last = 3 }, { first = 5, last = 5 } } })
 check("long paragraph splits, its first chunk short", #voice.message(("Word word word. "):rep(40)).chunks, 4)
-do -- 🧑 "give me some room to think after each question": a paragraph or bullet's last chunk ends with U+2029, the wtts and service pause marker
+do -- a paragraph or bullet's last chunk ends with U+2029, the wtts and service pause marker
     local chunks = voice.message("Intro line.\n\n- first bullet?\n- " .. ("Word word word. "):rep(40)).chunks
     check("paragraph ends", vim.tbl_map(function(c) return c:sub(-3) == mark end, chunks), { true, true, false, false, true })
 end
@@ -74,7 +74,6 @@ local marked = {}
 player.read(buf, "k", messages, 0, function(id) marked[#marked + 1] = id end)
 check("reading highlights and follows", wait(function() return player.run and player.run.state == "playing" end) and vim.api.nvim_win_get_cursor(0)[1], spans[1].first + 3)
 check("reading ends", wait(function() return player.run == nil end), true)
--- 🧑 "When a chunk of audio has been played, it should teleport the cursor. To the end of that."
 local last_row = vim.fn.search("Second message here", "nw")
 check("cursor at the end of the last chunk played", vim.api.nvim_win_get_cursor(0), { last_row, vim.fn.getline(last_row):find("here") + 3 })
 check("messages marked in order as they end", marked, { 1, 2 })

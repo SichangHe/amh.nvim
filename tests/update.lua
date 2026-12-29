@@ -28,7 +28,7 @@ check("local changes: stays", head(), before)
 sh("git -C " .. dir .. "/plugin checkout -q f")
 run(true)
 check("CI green, clean: fast-forwards", head(), sh("git -C " .. dir .. "/remote.git rev-parse --short main"))
--- main starts again with an unrelated history (2026-12-29: private text had to go from it): a checkout that only followed main moves over, one with its own commits stays
+-- main starts again with an unrelated history: a checkout that only followed main moves over, one with its own commits stays
 run(true)   -- up to date: notes what it followed
 sh("cd " .. dir .. "/work && git checkout -q --orphan fresh && echo 3 > f && git add f && git commit -qm fresh && git push -qf origin fresh:main")
 run(false)

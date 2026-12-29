@@ -1,5 +1,5 @@
--- Reading consecutive chunks with local speech does not stall when the look-ahead already makes the next chunk (🧑 2026-12-17 "I'm just hearing a lot
--- of loading sound when it should instead play"; log 16:38:58: each chunk load superseded the look-ahead job of that very chunk, which was then made again
+-- Reading consecutive chunks with local speech does not stall when the look-ahead already makes the next chunk (each
+-- chunk load superseded the look-ahead job of that very chunk, which was then made again
 -- behind the dropped one). `nvim --headless -u NONE -l tests/lookahead_stall.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())

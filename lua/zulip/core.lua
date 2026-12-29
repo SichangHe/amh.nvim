@@ -1,5 +1,5 @@
 --- The voice core: Verus-checked Rust state machines shared with the voice web app, loaded through LuaJIT FFI.
---- 🧑 "Keep the core in agent manager. And. Produce public. Binarys releases through GitHub actions. And then. The Zulip plugin would just. Download that binary."
+--- The core stays in agent_manager, which publishes its binaries through GitHub Actions for this plugin to download.
 --- Source: `zulip-voice/core` in github.com/SichangHe/agent_manager (`src/ffi.rs` documents every function below).
 --- The library comes from that repository's public release `voice-core-abi<ABI>`; `build.lua` downloads it on install and update.
 local M = {}
@@ -9,7 +9,7 @@ local ABI = 7
 local REPO = "SichangHe/amh.nvim"   -- the library is released here, beside the plugin: agent_manager may be private
 
 --- The release asset for this machine; the library files live in `dir`.
--- 🧑 2026-12-02 "name the loaded library by content hash": the release asset changes on almost every release while the ABI number stays,
+-- The loaded library is named by content hash: the release asset changes on almost every release while the ABI number stays,
 -- and a C library cannot be unloaded, so each content is kept as its own file `abi<ABI>-<sha256 prefix>-<asset>` and `abi<ABI>-<asset>.current` names the newest.
 -- A process loads a new file beside the old one, so a core change needs no restart.
 local function files()
@@ -22,7 +22,7 @@ end
 
 --- The library file to use: the one picked with `:ZulipVoiceCore` (`.pinned`), else the newest downloaded (`.current`), else the
 --- unversioned file of older installs.
--- 🧑 2026-12-20 "we need some way for the user to. Switch back to an earlier version of the core ... it needs to be very easy too. Like perhaps, like a picker."
+-- A picker goes back to an older core with little effort.
 local function current_path()
     local asset, legacy, dir = files()
     local p = io.open(legacy .. ".pinned")

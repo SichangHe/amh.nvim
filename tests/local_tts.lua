@@ -70,7 +70,7 @@ local f = vim.fn.tempname()
 vim.fn.writefile({ "abc" }, f, "b")
 check("read_file reads and removes", require("zulip.local_tts").read_file(f) == "abc" and vim.uv.fs_stat(f) == nil)
 check("read_file of a missing file", require("zulip.local_tts").read_file(f) == nil)
--- 🧑 2026-12-20 waiting sound with nothing loading: a jump waits behind look-ahead speech for the old spot; the stale job is dropped with its engine
+-- waiting sound with nothing loading: a jump waits behind look-ahead speech for the old spot; the stale job is dropped with its engine
 do
     local lt = require("zulip.local_tts")
     lt.stop(); lt.TIMEOUT_MS = 8000

@@ -290,7 +290,7 @@ function S.outbox_separators(e2e)
     e2e.ck("only corrected text posted", #posts == 1 and posts[1].content == "corrected")
 end
 
---- Found while recording the demo video (2026-12-28): a message read aloud was marked read on the server, but the list counted it as unread until the next full refresh.
+--- A message read aloud was marked read on the server, but the list counted it as unread until the next full refresh.
 function S.a_heard_message_is_no_longer_counted_unread(e2e)
     e2e.start({ seed = function(w) w.post("beta", "Other one.") w.post("alpha", "One line.") end })
     e2e.open("alpha")
@@ -333,7 +333,7 @@ local function flagged(e2e, from, to)
 end
 local function posts(e2e) return e2e.events("zulip", "post") end
 
--- 🧑 "After sending a reply, the last message got replaced" (open bug; this must fail until it is fixed).
+-- No message is replaced by the reply that is sent (open bug; this must fail until it is fixed).
 --- start word, dictate, end word: after the send the own message is posted once, no other message changes or is marked read, and the reading goes on within 1.5 s.
 function S.reply_flow(e2e)
     local ids = {}
@@ -373,7 +373,7 @@ function S.reply_flow(e2e)
 end
 
 
---- 🧑 2026-12-12 "still reads your last reply every time after I reply. Again.": the agent's last message was heard to its end; the human replies. The own message arriving by event
+--- The agent's last message was heard to its end; the human replies. The own message arriving by event
 --- must not start a reading: nothing is spoken after the send (the core counts the human's own message as nothing to read).
 function S.reply_after_heard_reads_nothing(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha last", 1)) end })
@@ -391,7 +391,7 @@ function S.reply_after_heard_reads_nothing(e2e)
     e2e.ck("nothing is read after the reply", #speech_starts(e2e) == heard, { spoken = e2e.spoken(), log = require("zulip.voice").log_lines() })
 end
 
---- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again.": the agent's message is cut mid-way by the start word, a second agent
+--- The agent's message is cut mid-way by the start word, a second agent
 --- message arrives during the dictation, the reply is sent. The reading goes on from the chunk cut off: the cut message is never read again from its start, nothing is spoken twice.
 function S.reply_cut_then_arrival_continues(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 4)) end })
@@ -433,7 +433,7 @@ function S.reply_cut_then_arrival_continues(e2e)
     e2e.ck("the arrived message is read", all:find("alpha two", 1, true) ~= nil, spoken)
 end
 
---- 🧑 2026-12-17 "still reads your last reply every time after I reply. Again.": the agent's last message was already read; a reading of it was
+--- The agent's last message was already read; a reading of it was
 --- started and cut at once in chunk 0; then the thread got something new to read that nothing played yet (here: autoplay off), so the reply's start word counts a reading
 --- to come back. The core's Play after the send must not resume that cut: nvim asked the core "C" (a cut goes on even in a read message) and read the read message
 --- again from its start; the Play is the autoplay rule "A" (the web's `navAsk('A')`, nvim's own arrival autoplay): a cut goes on only in an unread message.
@@ -459,7 +459,7 @@ function S.reply_after_stopped_read_reads_new_only(e2e)
     w.reply("please go on")
     e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end)
     vim.wait(4000)
-    -- 🧑 2026-12-23 "if I have auto play off and voice control on, it still plays. Okay. When I exit input mode": what is unread waits for autoplay (or "resume")
+    -- What is unread waits for autoplay (or "resume")
     config.voice.autoplay = true
     hf.push_config()
     vim.wait(4000)
@@ -469,7 +469,7 @@ function S.reply_after_stopped_read_reads_new_only(e2e)
     e2e.ck("the new message is read once autoplay is on", vim.iter(reads):any(function(l) return l:find("from message " .. ids.two, 1, true) ~= nil end), reads)
 end
 
---- A sentence said in command mode that is no command becomes a reply (the core): it is shown in a box and posted. The plugin opened no box, so it was dropped (2026-12-23).
+--- A sentence said in command mode that is no command becomes a reply (the core): it is shown in a box and posted. The plugin opened no box, so it was dropped.
 function S.sentence_in_command_mode_is_posted(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 1), { unread = false }) end })
     e2e.open("alpha")
@@ -486,7 +486,7 @@ function S.sentence_in_command_mode_is_posted(e2e)
     e2e.wait("it is posted", function() return #posts(e2e) > 0 end)
 end
 
---- 🧑 2026-12-23 "if I say the cancel word. By mistake, I want to save what I just said earlier. So we need a command to restore previous input."
+--- A reply cancelled by mistake comes back with "restore", and is then posted once, whole.
 function S.restore_brings_a_cancelled_reply_back(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 1), { unread = false }) end })
     e2e.open("alpha")
@@ -513,7 +513,7 @@ function S.restore_brings_a_cancelled_reply_back(e2e)
     e2e.ck("it is posted once, whole", #sent == 1 and vim.inspect(sent):lower():find("fix the build first and tell me", 1, true) ~= nil and not vim.inspect(sent):lower():find("restore"), sent)
 end
 
---- 🧑 2026-12-23 "I should be able to start a playback in a finer granularity ... Currently, if I press I in the middle of a message, it just starts playing at the front."
+--- Playing with the cursor inside a message starts at that paragraph, not at the top of the message.
 function S.play_from_the_cursor(e2e)
     require("zulip.config").voice.autoplay = false
     e2e.start({ ms_per_char = 25, seed = function(w)
@@ -572,7 +572,7 @@ function S.reply_around_replace(e2e)
     e2e.ck("the reply is never read aloud", not spoken:find("looks good", 1, true), spoken)
 end
 
---- 2026-12-10 "the agent's message that previously played gets played again" after a send: amh deletes a heard message and reposts it (changed footer, Chinese text, short text).
+--- A heard message is not read again after a send: amh deletes a heard message and reposts it (changed footer, Chinese text, short text).
 --- The reply is posted once and no repost of a heard message is read again.
 function S.heard_repost_after_send(e2e)
     local ids = {}
@@ -858,7 +858,7 @@ local function reload_midway(e2e, newer_core, mid_dictation)
     e2e.wait("a command works after the reload", function() return require("zulip.conversation").current.topic == "beta" end, 8000)
 end
 function S.live_reload_mid_reading(e2e) reload_midway(e2e, false, false) end
---- 2026-12-27, 13:43 PST: a reload onto a new core during a take of 190 words made the whole take new speech, again after every reply: one old reply was posted 6 more times and "back 2" ran again.
+--- A reload onto a new core during a long take once made the whole take new speech: old replies were posted again and old commands ran again.
 --- After any reload during a long take with finished replies and commands in it, nothing said before is sent or done again, and what is said after it goes out once.
 local function reload_keeps_the_past(e2e, newer_core, times)
     local w = e2e.start({ seed = function(w) w.post("alpha", report("alpha", 3)) w.post("beta", report("beta", 2)) end })
@@ -907,7 +907,7 @@ function S.live_reload_mid_dictation(e2e) reload_midway(e2e, false, true) end
 function S.live_reload_onto_newer_core_mid_dictation(e2e) reload_midway(e2e, true, true) end
 function S.live_reload_mid_utterance(e2e) reload_midway(e2e, false, "open") end
 
---- "After the end word, the end/start/end sounds loop" (old report): after the end word exactly one end tone (`done`) plays, and no start (`ready`) or end tone follows it.
+--- The end sounds must not loop: after the end word exactly one end tone (`done`) plays, and no start (`ready`) or end tone follows it.
 --- `how`: the end word is heard by the spotter and the transcript (`both`), by the spotter only until the final comes (`kws`), by the transcript final only (`stt`); `twice`: the same final arrives again.
 local function end_word_once(e2e, how, twice)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha", 2)) end })
@@ -938,7 +938,6 @@ function S.end_word_final_only_twice(e2e) end_word_once(e2e, "stt", true) end
 
 --- The voice relay and service are down (`mode` `refuse`: connections dropped; `hang`: never answered) and speech is local (wtts, wstt): message reading, tones and spoken prompts
 --- (command confirmations, the thread announcement) all play from the local engine within 2 s of being asked, a dictated reply is still sent, and nothing waits on the relay.
--- 🧑 nvim report: "speech hangs with the voice services down; local TTS not used".
 local function relay_down(e2e, mode)
     local w = e2e.start({ ms_per_char = 20, seed = function(w)
         w.post("alpha", report("alpha", 3))
@@ -985,7 +984,7 @@ end
 function S.relay_refused_local_voice(e2e) relay_down(e2e, "refuse") end
 function S.relay_hung_local_voice(e2e) relay_down(e2e, "hang") end
 
---- 2026-12-10 regression (decf169, reverted in 6ca8c6f; human log Dec 10 16:14): "'previous message' loaded nothing and chunks after 'next message' were cut to ~0.3 s".
+--- Regression (decf169, reverted in 6ca8c6f): skipping between messages loaded nothing or cut chunks short.
 --- "next message" while reading goes to the start of the next message and every chunk after it plays to its end (no speech cut short, none shorter than its text);
 --- once the reading ran out, "previous message" reads the message last heard again, from its start, to its end.
 function S.prev_next_message(e2e)
@@ -1014,7 +1013,7 @@ function S.prev_next_message(e2e)
     local t_next = e2e.now()
     e2e.wait("the reading runs to its end", function() return player.run == nil end, 30000)
     e2e.ck("no chunk after next message is cut short", #cuts(t_next) == 0, { cut = cuts(t_next), log = require("zulip.voice").log_lines() })
-    -- messages two and three: four chunks of about 2 s each (a chunk cut to ~0.3 s, the 2026-12-10 symptom, falls short)
+    -- messages two and three: four chunks of about 2 s each (a chunk cut to ~0.3 s falls short)
     e2e.ck("messages two and three are heard whole (at least 7.5 s of speech)", heard_ms(t_next) >= 7500, heard_ms(t_next))
     local before = #speech_starts(e2e)
     local t_prev = e2e.now()
@@ -1025,10 +1024,10 @@ function S.prev_next_message(e2e)
     e2e.ck("previous message plays message three whole (at least 3.5 s of speech, nothing cut)", heard_ms(t_prev) >= 3500 and #cuts(t_prev) == 0, { ms = heard_ms(t_prev), cut = cuts(t_prev) })
 end
 
---- 🧑 2026-12-12 "It doesn't do the loading sound, especially after switching threads or after I finished voice input": with autoplay on and a slow speech engine, the switch to a
+--- With autoplay on and a slow speech engine, the switch to a
 --- thread with unread messages loads their audio, and the waiting sound (the voice core's, after the player reports loading) plays before the first chunk is heard.
 --- The fetch of the thread itself never plays it: the sound comes only while the player loads audio to read.
--- without the player program nothing is started again and again, and the user is told once (a newcomer's test, 2026-12-29: 200 processes)
+-- without the player program nothing is started again and again, and the user is told once (without this, 200 processes were started)
 function S.no_player_program(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 2)) end })
     local voice, config = require("zulip.voice"), require("zulip.config")
@@ -1127,8 +1126,8 @@ function S.urgent_thread_opens_the_agent_thread(e2e)
     e2e.ck("the agent's thread is announced, not the urgent one", said:find("Now on beta", 1, true) ~= nil and not said:lower():find("now on urgent", 1, true), said)
 end
 
---- 🧑 2026-12-10 16:15 PST (log uploaded 00:15Z Dec 11) "Switching back message doesn't work": the reading of a 3-chunk message ran out (16:12:55); "previous message" twice
---- (16:14:35, 16:14:59) only said its prompt and read nothing (decf169: `player.last` had no id after the end). Fixed in migration step 1 (`nav.rs`); this replays the log.
+--- "previous message" after the reading of a 3-chunk message ran out: it must read it again. It once only said its prompt and read nothing
+--- (decf169: `player.last` had no id after the end). Fixed in migration step 1 (`nav.rs`).
 function S.log_previous_message_after_the_end(e2e)
     local id
     local w = e2e.start({ ms_per_char = 20, seed = function(w) id = w.post("alpha", report("alpha one", 3)) end })
@@ -1143,7 +1142,7 @@ function S.log_previous_message_after_the_end(e2e)
     e2e.wait("previous message reads the message heard last", function() return playing() == id end, 6000)
 end
 
---- 🧑 2026-12-15 "record recent voice ... if the user sends a log": with recent voice on, the microphone's last minutes are recorded in segments while voice control is on,
+--- With recent voice on, the microphone's last minutes are recorded in segments while voice control is on,
 --- and `:ZulipVoiceLog` uploads them (one tar: the segments and timeline.txt) with a log request naming the upload. On a metered network only the log goes.
 function S.recent_voice_goes_with_a_log(e2e)
     e2e.start({ seed = function(w) w.post("alpha", report("alpha", 1), { unread = false }) end })
@@ -1171,7 +1170,7 @@ function S.recent_voice_goes_with_a_log(e2e)
     e2e.ck("no audio on a metered network", #e2e.events("zulip", "upload") == 1 and e2e.log_has("not uploaded: metered"), #e2e.events("zulip", "upload"))
 end
 
--- 🧑 full stops in the middle of dictated sentences: the recognizer ends each segment it cuts at a pause with one; with `--join` it says the segments again as one, and the reply takes that
+-- Full stops in the middle of dictated sentences: the recognizer ends each segment it cuts at a pause with one; with `--join` it says the segments again as one, and the reply takes that
 function S.segments_heard_again_as_one(e2e)
     local w = e2e.start({ seed = function(w) w.post("alpha", report("alpha", 1), { unread = false }) end })
     require("zulip.config").voice.join = true
@@ -1181,14 +1180,14 @@ function S.segments_heard_again_as_one(e2e)
     w.mic("kws", "ATTENTION")
     e2e.wait("the reply opens", function() return require("zulip.handsfree").reply ~= nil end)
     vim.wait(300)
-    w.say("attention set the plates beside the stove.") vim.wait(1300) w.commit(0, "attention set the plates beside the stove.")
-    w.say("Lamp, then eat from it.") vim.wait(1300) w.commit(1, "Lamp, then eat from it.")
+    w.say("attention bake seven round pies this apple.") vim.wait(1300) w.commit(0, "attention bake seven round pies this apple.")
+    w.say("Season, two with cream.") vim.wait(1300) w.commit(1, "Season, two with cream.")
     w.say("Now")
-    w.mic("join", "0 1 attention set the plates beside the stove lamp, then eat from it.")
+    w.mic("join", "0 1 attention bake seven round pies this apple season, two with cream.")
     vim.wait(800)
     w.say("tomato") w.mic("kws", "TOMATO")
     e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end, 10000)
-    e2e.ck("the reply is one sentence, nothing lost", posts(e2e)[1].content == "set the plates beside the stove lamp, then eat from it. Now", posts(e2e))
+    e2e.ck("the reply is one sentence, nothing lost", posts(e2e)[1].content == "bake seven round pies this apple season, two with cream. Now", posts(e2e))
 end
 
 -- A real join (`tests/stream_join.lua`): it ends in a comma, comes while the next sentence is said, and the partials after it keep the old wording.
@@ -1214,7 +1213,7 @@ function S.a_join_that_ends_in_a_comma(e2e)
         posts(e2e)[1].content == a .. " " .. b .. ", similes drawn from eating and its results occur most readily to the mind", posts(e2e))
 end
 
--- 🧑 full stops inside dictated sentences (2026-12-24), and replies that began with words nobody said: the real recognizer ends every partial with a full stop and words the
+-- Full stops inside dictated sentences, and replies that began with words nobody said: the real recognizer ends every partial with a full stop and words the
 -- take anew as it hears more. The reply holds its last wording, not the first guess at each pause; the end word still sends at once.
 function S.a_reply_takes_the_last_wording(e2e)
     local w = e2e.start({ seed = function(w) w.post("alpha", report("alpha", 1), { unread = false }) end })
@@ -1224,15 +1223,15 @@ function S.a_reply_takes_the_last_wording(e2e)
     e2e.wait("the reply opens", function() return require("zulip.handsfree").reply ~= nil end)
     vim.wait(300)
     -- the fake repeats each partial, as the real one does: every pause ends an utterance
-    for _, take in ipairs({ "Vocal mill.", "Why do we want to paint.", "Why do we want to paint the number of doors? We should have.", "Why do we want to paint the number of doors? We should have the window seat." }) do
+    for _, take in ipairs({ "Witch cloak.", "Which clock in the tower.", "Which clock in the tower strikes the hour? One rings.", "Which clock in the tower strikes the hour? One rings only at noon." }) do
         w.mic("partial", "Attention. " .. take) vim.wait(1300)
     end
-    w.mic("partial", "Attention. Why do we want to paint the number of doors? We should have the window seat. Tomato.") w.mic("kws", "TOMATO")
+    w.mic("partial", "Attention. Which clock in the tower strikes the hour? One rings only at noon. Tomato.") w.mic("kws", "TOMATO")
     e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end, 10000)
-    e2e.ck("the reply is what the recognizer heard last", posts(e2e)[1].content == "Why do we want to paint the number of doors? We should have the window seat.", posts(e2e))
+    e2e.ck("the reply is what the recognizer heard last", posts(e2e)[1].content == "Which clock in the tower strikes the hour? One rings only at noon.", posts(e2e))
 end
 
--- `wstt` from 2026-12-26 runs no model in silence: after the segment it repeats its last live text as it is about every 0.8 s, with no empty text between. What it printed for made-up speech (a test by another agent), with the
+-- A newer `wstt` runs no model in silence: after the segment it repeats its last live text as it is about every 0.8 s, with no empty text between. What it printed for made-up speech (a test by another agent), with the
 -- start word put before it: the reply goes out once, soon after the segment, without the end word.
 function S.silence_repeats_the_last_text(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w) w.post("alpha", report("alpha one", 1), { unread = false }) end })
@@ -1267,8 +1266,7 @@ function S.silence_repeats_the_last_text(e2e)
     e2e.ck("the recorder was started once", #e2e.events("wstt", "record_start") == 1, e2e.events("wstt", "record_start"))
 end
 
---- 🧑 2026-12-27 "First, it switches, then it waits for first message to load, and then it says now at agent ... As soon as it registers, and opens up that thread, it should say, now at agent ...
---- If it's loading, it should play loading sound.": beta is opened, announced, then the waiting sound plays until its history comes and is read; nothing is announced again.
+--- A switch names the thread before its history loads: beta is opened, announced, then the waiting sound plays until its history comes and is read; nothing is announced again.
 function S.switch_says_where_before_it_loads(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w)
         w.post("alpha", report("alpha", 1), { unread = false })
@@ -1324,7 +1322,7 @@ function S.history_wait_follows_voice_control(e2e)
     e2e.wait("loaded: silent", function() return not playing end, 3000)
 end
 
---- 🧑 2026-12-27 "on Neovim, once I press. Space OZ, I would like to be restored to the previous. In basically, what the thread was before I left. After I started up.": the first `:Zulip`
+--- The first `:Zulip`
 --- (the key's command) of a new Neovim shows the sidebar and the thread left last; the next one hides the sidebar as ever.
 function S.first_toggle_returns_to_the_last_thread(e2e)
     local id
@@ -1346,7 +1344,7 @@ function S.first_toggle_returns_to_the_last_thread(e2e)
     e2e.ck("the thread shown is the one kept", conv.last_left().key == "10/alpha", conv.last_left())
 end
 
---- 🧑 2026-12-27 "The Neovim plugin should have an option to use remote ... They are draining the batteries and burning GPU like crazy.": `:ZulipVoiceRemote on` in the middle of a reading ends
+--- `:ZulipVoiceRemote on` in the middle of a reading ends
 --- the local engine, the service is asked for the speech and none is made here; `off` brings it back. It is remembered.
 function S.remote_speech_runs_no_local_engine(e2e)
     local w = e2e.start({ ms_per_char = 25, seed = function(w)

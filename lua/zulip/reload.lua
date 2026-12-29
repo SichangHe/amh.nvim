@@ -1,5 +1,6 @@
---- Load new code in place after a self-update, 🧑 "The web app should not refresh itself. It should live reload the script it's running. The same should be true for Neovim plugin."
---- At any time (🧑 2026-12-02 "plane flying while swapping parts": the human is rarely idle with voice control on): remember what the human has open, stop the old modules (timers, processes, autocmds, buffers with keymaps bound to old closures),
+--- Load new code in place after a self-update, as the web app reloads its script instead of the page.
+--- At any time (like swapping parts in flight: the human is rarely idle with voice control on):
+--- remember what the human has open, stop the old modules (timers, processes, autocmds, buffers with keymaps bound to old closures),
 --- unload `zulip.*`, run `setup` again with the same options, and reopen the windows. On failure the old modules are put back and set up again.
 --- Kept loaded: `zulip.core`, because LuaJIT cannot unload a C library (`update` restarts instead when that file changed).
 --- This module is the code that was running, so it only uses what the running modules have: `package.loaded`, `setup`, `toggle`, `open`.
@@ -32,7 +33,7 @@ local function snapshot()
     local conv, sidebar, config = mod("conversation"), mod("sidebar"), mod("config")
     local snap = {
         opts = package.loaded["zulip"].opts,
-        account = (mod("api") or {}).account,   -- 2026-11-30 reload failed at api.lua:31: the fresh api had no account yet when reopened windows made requests
+        account = (mod("api") or {}).account,   -- else a reload fails: a fresh api has no account yet when reopened windows make requests
         current = conv.current, previous = conv.previous, left = conv.left, nav = mod("nav") and (function() local ok, d = pcall(mod("nav").dump) return ok and d or nil end)(), last = mod("player") and mod("player").last, reads = mod("reads") and mod("reads").pending,
         handsfree = mod("handsfree").on, autoplay = config.voice.autoplay, follow = config.voice.follow,
         focus = vim.api.nvim_get_current_win(), wins = {}, composes = {},
@@ -87,7 +88,7 @@ local function teardown(snap)
     call("watchdog", "stop")
     call("reads", "stop")
     call("recent", "shutdown")
-    -- 🧑 2026-12-04 "voice control is dead after the live reload": the old `wstt record` still held the microphone when the new one started (the wait was cut to 500 ms,
+    -- Voice control could be dead after a live reload: the old `wstt record` still held the microphone when the new one started (the wait was cut to 500 ms,
     -- and the old process had only been asked to stop), so the new stream heard nothing. Wait until the old process is gone; kill it hard after a second.
     local v = mod("voice")
     local pid = v and v.listener and v.listener.recorder and v.listener.recorder.proc and v.listener.recorder.proc.pid
@@ -137,7 +138,7 @@ local function restore(snap)
     pcall(require("zulip.nav").restore, snap.nav or require("zulip.nav").from_last(snap.last))
     pcall(require("zulip.reads").restore, snap.reads)   -- read here, not yet confirmed by the server: still read, sent again   -- a reload from before the core kept positions: its `player.last`
     conv.reopening = true   -- reopening the windows is not a switch: nothing is announced
-    -- 🧑 2026-12-04 "after a reload the windows get equal widths, but the sidebar should be narrow": splits and closes while the windows come back re-equalize them;
+    -- The sidebar must stay narrow through a reload: splits and closes while the windows come back re-equalize them;
     -- that is off meanwhile, and every window gets its size back at the end.
     local equalalways = vim.o.equalalways
     vim.o.equalalways = false
@@ -287,7 +288,7 @@ end
 --- Reload now (at any time), then `on_done(err)` with `nil` on success (on failure the old code is back and running).
 function M.at_once(on_done)
     vim.schedule(function()
-        -- 🧑 2026-12-04 a live reload is heard: a short distinct sound, once, a core `Cue` (dropped while the human speaks, dictates or is in a session), after the session is back (`carry_on` plays it)
+        -- a live reload is heard: a short distinct sound, once, a core `Cue` (dropped while the human speaks, dictates or is in a session), after the session is back (`carry_on` plays it)
         after_carry = function() pcall(function() require("zulip.voice").earcon("reload") end) end
         local status, err = M.now()
         if status == "failed" then after_carry = nil else vim.notify("zulip: reloaded the plugin; voice control and reading carried on") end

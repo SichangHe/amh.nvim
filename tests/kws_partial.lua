@@ -1,4 +1,4 @@
--- 🧑 2026-12-22 "the NeoVim plugin recognizes the command start word and doesn't enter the command mode for another second. Make it so that they feel instantaneous":
+-- The command or start word takes effect at once:
 -- `nvim --headless -u NONE -l tests/kws_partial.lua`. When the on-device spotter misses the word, the first partial that is the command (or start) word alone enters the mode
 -- at once (the core's `on_missed_word`), within LIMIT_MS of wall clock; before, the mode waited for the utterance's final (the stream's repeated partial, seconds later).
 -- A spotter hit enters the mode within LIMIT_MS as well, and nothing said after the word is lost.

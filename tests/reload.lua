@@ -66,7 +66,7 @@ end
 version("conversation.lua", mark_compose)
 local old_conv = conv
 local login = { site = "https://z", email = "e", key = "k", user_id = 1 }
-require("zulip.api").account = login   -- 2026-11-30: a fresh api module had no account, and reopened windows' requests failed at api.lua:31
+require("zulip.api").account = login   -- a fresh api module had no account, and reopened windows' requests failed at api.lua:31
 local function layout()
     local sizes = {}
     for _, w in ipairs(vim.api.nvim_list_wins()) do
@@ -109,7 +109,7 @@ check("the new modules heard the running wstt", heard("Hello after the reload"),
 -- a stream that gives no output is restarted once
 nv.STREAM_DEAD_MS = 600
 local first_listener = nv.listener
--- 🧑 2026-12-21 "cutting me off again": the restarted stream's ids go on after the last one the core saw (stubbed: 42), never from 1 again
+-- the restarted stream's ids go on after the last one the core saw (stubbed: 42), never from 1 again
 local hf = require("zulip.handsfree")
 local real_next = hf.next_utt
 hf.next_utt = function() return 42 end
@@ -153,7 +153,7 @@ vim.g.zulip_version = nil
 press_enter()
 check("keymap calls the new code", vim.g.zulip_version, 2)
 
--- 🧑 2026-12-02 "reload at any time": unsent compose text, a reading and an open session no longer make the reload wait; they come back.
+-- unsent compose text, a reading and an open session no longer make the reload wait; they come back.
 local compose = conv.composes[A.key]
 vim.api.nvim_buf_set_lines(compose, 0, -1, false, { "draft" })
 local player = require("zulip.player")

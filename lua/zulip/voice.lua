@@ -387,7 +387,7 @@ function M.tts(texts, first_idx, on_done, opts)
             if err then
                 -- local speech must never leave play silent: the service renders this clip instead
                 log("tts: local speech failed (%s), falling back to the voice service", tostring(err))
-                -- 🧑 "Nvim plugin does not run TTS locally??": a silent fallback hid a broken local engine until the service went down
+                -- A silent fallback hid a broken local engine until the service went down
                 if not M.local_tts_warned and local_tts.enabled() then
                     M.local_tts_warned = true
                     vim.notify("zulip: local speech (" .. table.concat(config.voice.local_tts, " ") .. ") failed, using the voice service: " .. tostring(err), vim.log.levels.WARN)
@@ -466,7 +466,7 @@ function M.stt(path, on_done, prompt)
         local ext = path:match("%.(%w+)$") or "wav"
         local program = table.concat(vim.tbl_map(vim.fn.shellescape, local_stt), " ")
         -- hands-free standby listens only for the English control words: wstt's language detection heard "attention" as Chinese
-        -- ("我听懂。") or nothing, so force English there; an open reply keeps detection (it may be Chinese)
+        -- words or nothing, so force English there; an open reply keeps detection (it may be Chinese)
         local lang = M.language() and (" --language " .. M.language()) or ((prompt and not require("zulip.handsfree").reply) and " --language en" or "")
         local script = ('d="$(mktemp -d)"; f="$d/piece.%s"; cat > "$f"; %s transcribe "$f" --no-clipboard%s; s=$?; rm -rf "$d"; exit $s'):format(ext, program, lang)
         local started = vim.uv.now()
@@ -790,7 +790,7 @@ end
 local function cut(session)
     log("cut: %d frames", #session.piece)
     if #session.piece > 0 then
-        -- a short word alone ("potato", 12 frames in the log) was transcribed as "Poor.": pad with silence to MIN_PIECE_FRAMES, a third before and the rest after
+        -- a short word alone ("potato", about a dozen frames) was transcribed as another word: pad with silence to MIN_PIECE_FRAMES, a third before and the rest after
         local audio = table.concat(session.piece)
         local missing = MIN_PIECE_FRAMES - #session.piece
         if missing > 0 and session.on_text then
@@ -1056,7 +1056,7 @@ M.EARCON_NOTES = { ready = { 880, 1320 }, done = { 1320, 880 }, cancel = { 1319,
     error = { 1400, 1000, 1400, 1000 }, pulseInput = { 220, 0, 330 }, pulseCommand = { 220, 0, 220 }, nothing = { 587, 440 }, reload = { 784, 1047, 0, 1568 }, notice = { 1047, 1319, 1568 },
     updated = { 988, 740, 988 }, interrupted = { 1000, 850, 720, 620 }, disconnected = { 880, 440, 220 }, limited = { 1568, 0, 1568, 0, 1568 }, ["end"] = { 587, 440 } }   -- end: the end-of-reading tone (the core's `QueueEnd`, the old `nothing` tone)
 
---- 🧑 2026-12-06 "the core owns every sound": a sound asked for here is an event of the core's one queue, which says when it plays (`handsfree.act.sound` then calls `play_earcon`).
+--- Sounds all belong to the core: a sound asked for here is an event of the core's one queue, which says when it plays (`handsfree.act.sound` then calls `play_earcon`).
 --- With a core library from before that (no `vs_owns_sounds`) it plays at once, as it used to.
 function M.earcon(kind, then_do)
     if require("zulip.handsfree").cue(kind) then return end
@@ -1064,17 +1064,17 @@ function M.earcon(kind, then_do)
 end
 
 M.EARCON_NOTE_S = 0.1
---- Silence after a tone. ffplay on macOS quits before its last buffer is out: a 0.1 s tone lost its last 30 ms, longer ones 20 ms, cut hard (measured 2026-12-24 with its output going to a
+--- Silence after a tone. ffplay on macOS quits before its last buffer is out: a 0.1 s tone lost its last 30 ms, longer ones 20 ms, cut hard (measured with its output going to a
 --- file; none lost with 100 ms of silence behind it, and none on Linux).
 M.EARCON_TAIL_MS = 100
---- Silence before a tone when no sound of ours played for a while: a speaker that slept swallows the start of a sound (🧑 2026-12-06, for speech), and a tone is hardly longer than that. 0 when it is awake.
+--- Silence before a tone when no sound of ours played for a while: a speaker that slept swallows the start of a sound (as happens with speech), and a tone is hardly longer than that. 0 when it is awake.
 function M.earcon_lead_ms()
     local player = require("zulip.player")
     return player.audio_end_ms and vim.uv.now() - player.audio_end_ms < player.WARM_MS and 0 or player.LEAD_IN_MS
 end
 local tones = {}   -- notes -> samples
 local told_no_player = false
---- What is missing to play sound here, else nil; the user is told once. Nothing may be started then: the ringback started `ffplay` again and again (a newcomer's test, 2026-12-29).
+--- What is missing to play sound here, else nil; the user is told once. Nothing may be started then: the ringback started `ffplay` again and again.
 function M.no_player()
     local cmd = config.voice.play_cmd
     if #config.voice.via > 0 or vim.fn.executable(cmd[1]) == 1 then return nil end
@@ -1102,7 +1102,7 @@ local function play_now(bytes, on_exit)
         end
     end
     return spawn(cmd, opts, function(result)
-        -- 🧑 2026-12-23 "sometimes. You don't play the notification sounds": what the player did tells whether it sounded
+        -- A notification sound can go missing: what the player did tells whether it sounded
         log("sound: first audio after %s ms (approximate), player ended after %d ms with code %s%s", first and tostring(first - asked) or "?", vim.uv.now() - asked, tostring(result and result.code),
             result and (result.signal or 0) ~= 0 and (", stopped by signal " .. result.signal) or "")
         -- the output device is awake: speech that follows needs only the short lead-in (it waited 600 ms after a tone)
@@ -1114,7 +1114,7 @@ end
 --- Plays the tone `kind` now (the core said so), then calls `then_do`.
 function M.play_earcon(kind, then_do)
     -- the web app's sounds (recorder.mjs EARCON_NOTES, 0.1 s per note, 0 = a rest), so both clients sound the same
-    -- 🧑 2026-12-23 "notification sounds should be as fast as possible to not mask. Things I would say.": 0.14 s before; made once per kind
+    -- notification sounds are short so as not to cover what is said: 0.14 s before; made once per kind
     local notes = M.EARCON_NOTES[kind] or M.EARCON_NOTES.error
     local rate, note_s = 16000, M.EARCON_NOTE_S
     if not tones[notes] then
@@ -1140,7 +1140,7 @@ function M.play_earcon(kind, then_do)
     end)
 end
 
---- 🧑 2026-12-01 "the loading notification sound must play IMMEDIATELY": a quiet phone ringback (440 + 480 Hz, 2 s on, 4 s off, as the web app's) through the audio actor,
+--- The waiting sound must start at once: a quiet phone ringback (440 + 480 Hz, 2 s on, 4 s off, as the web app's) through the audio actor,
 --- so it never overlaps speech and does not pause the reading. When it plays is the voice core's alone (its `sound <id> waiting`, after `handsfree.loading(true)`).
 local ringback
 --- Plays the ringback now, looping until `stop()` (the core said so, or it has no waiting sound). `then_do`: it ended.
@@ -1307,7 +1307,7 @@ M.MIC_RETRY_MS, M.MIC_RETRY_MAX_MS = 2000, 30000
 --- about one partial interval (1.5 s) after it is said, the final wording in the second.
 function M.listen_stream(on_text, on_done, on_kws)
     local stream = require("zulip.stream")
-    -- 🧑 2026-12-04 "restart should not break the current session": a live reload leaves the running `wstt record` alone (`detach_listener`) and the new modules take it over,
+    -- A reload must not break the session: a live reload leaves the running `wstt record` alone (`detach_listener`) and the new modules take it over,
     -- with its tracker, so the take goes on without a gap; a process killed mid-take left the next ones deaf.
     local adopted = rawget(_G, "__zulip_stream")
     _G.__zulip_stream = nil
@@ -1321,15 +1321,15 @@ function M.listen_stream(on_text, on_done, on_kws)
         end
     end
     require("zulip.handsfree").done_id = nil
-    -- 🧑 2026-12-21 "cutting me off again" (log 16:19:52): a restarted stream numbered its utterances from 1 again while the core had seen up to 30, so the core took
+    -- Else speech gets cut off: a restarted stream numbered its utterances from 1 again while the core had seen up to 30, so the core took
     -- every new utterance for one already finished and dropped it (the reply opened by the start word stayed empty and timed out): ids go on after the last one seen
     if not adopted then stream.step(tr, "seed", "", require("zulip.handsfree").next_utt(), vim.uv.now()) end
     if not adopted then _G.__zulip_replies_of_take = nil end
     listener = { tracker = tr, take_text = adopted and adopted.take and adopted.take.text or nil, new_words = 0, started_ms = vim.uv.now(), timer = vim.uv.new_timer() }
-    -- 🧑 2026-12-04 "voice control is dead, not one partial for 64 s": a stream that gives no output at all (not even its silence statistics) for STREAM_DEAD_MS
+    -- Voice control must not stay silently dead: a stream that gives no output at all (not even its silence statistics) for STREAM_DEAD_MS
     -- is logged and restarted once.
     listener.last_output_ms = vim.uv.now()
-    -- 🧑 2026-12-26 "run the large model only for. Input and command mode": wstt runs its large model while the core needs words, and is told again as long as its last `mode:` line differs
+    -- wstt runs its large model while the core needs words, and is told again as long as its last `mode:` line differs
     local function follow()
         local r, now, hf = listener.recorder, vim.uv.now(), require("zulip.handsfree")
         if not (r and r.say and r.mode) then return end
@@ -1348,7 +1348,7 @@ function M.listen_stream(on_text, on_done, on_kws)
         -- a keyword heard and no partial after it within KWS_DEAF_MS: the stream hears but delivers no transcript (a takeover that lost it), so it counts as dead too
         local deaf = listener.kws_ms and vim.uv.now() - listener.kws_ms > (listener.recorder and listener.recorder.done_s and M.BEHIND_DEAF_MS or M.KWS_DEAF_MS)
         if not listener.stopped and not listener.restarting and (silent > M.STREAM_DEAD_MS or deaf) then
-            -- 🧑 2026-12-04 "wstt stops working after a while ... I just quit it, and now it works" (three times): restarting only
+            -- wstt could stop working until quit: restarting only
             -- `wstt record` looped (the mic opened and closed every 10 s); a deaf stream always restarts the daemon too
             log("stream: %s; running `wstt quit` and restarting the stream", deaf and ("a keyword and no transcript for %d s"):format((vim.uv.now() - listener.kws_ms) / 1000) or ("no output from wstt for %d s while voice control is on"):format(silent / 1000))
             listener.restarting, listener.stopped_by_user = true, true
@@ -1424,7 +1424,7 @@ function M.listen_stream(on_text, on_done, on_kws)
                 end
                 return M.listen_stream(on_text, function() end, on_kws)
             end
-            -- 🧑 2026-12-08 "Voice control randomly turns off, and the app says the microphone is off. The human did nothing to cause it.": a recorder that
+            -- Voice control must not turn off by itself: a recorder that
             -- dies on its own is a lost microphone, not an off switch: say why once and start it again, 2 s, 4 s, ... 30 s apart, until it records or the human turns voice control off
             if not listener.stopped_by_user and M.on_listener_stop then
                 local lost = M.mic_lost or { tries = 0 }
@@ -1486,7 +1486,7 @@ end
 
 M.END_WORD_LATE_MS = 2000
 --- Whether the reply `text` is old speech of this take heard again: the same text went out before, and since the last reply (any one) the take got no longer by its words and no keyword was spotted.
---- The memory outlives a reload. 2026-12-27: after a reload the whole take was new speech to the core, again after each reply, and one reply was posted 6 more times;
+--- The memory outlives a reload. After a reload the whole take was new speech to the core, again after each reply, so one reply could be posted many times over;
 --- one that begins with "replace" or "interrupt" would act on the agent each time.
 function M.replayed(text)
     local l = M.listener
@@ -1596,7 +1596,7 @@ function M.refresh_priorities(on_change)
                     fresh[topic] = number
                 end
             end
-            -- 🧑 "I'm still seeing old threads ... agent switching also gives them as options": topics of closed tasks, named by the service
+            -- Old threads must not be offered: topics of closed tasks, named by the service
             closed_names(type(result.closedMore) == "table" and result.closedMore or {}, function(more, complete)
                 local closed = complete and {} or vim.deepcopy(M.closed)   -- not all could be read: the names known before stay
                 for _, name in ipairs(vim.list_extend(type(result.closed) == "table" and result.closed or {}, more)) do

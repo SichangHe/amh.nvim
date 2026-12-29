@@ -1,5 +1,5 @@
 -- Every call into the voice core library is safe against the PUBLISHED library: `nvim --headless -u NONE -l tests/ffi_symbols.lua`.
--- A function the plugin declares in `core.lua` and calls but the released library lacks ("undefined symbol: rd_new", 2026-12-08, broke input and command mode)
+-- A function the plugin declares in `core.lua` and calls but the released library lacks ("undefined symbol: rd_new", broke input and command mode)
 -- must be guarded where it is used: `pcall(function() return lib.NAME end)` first, with a fallback. Run with the library of the release (`tests/all.sh` downloads it) or `ZULIP_VOICE_CORE_LIB`.
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local failures = 0

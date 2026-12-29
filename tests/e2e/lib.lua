@@ -145,7 +145,7 @@ function M.start(opts)
         zuliprc = dir .. "/zuliprc",
         update = { auto = false },
         refresh_ms = 300,
-        -- the host's lid is not the world's: an M1 run with its lid closed (external display) skipped every urgent notice
+        -- the host's lid is not the world's: with the lid closed every urgent notice is skipped
         notify = { lid_cmd = { fake .. "/lid" } },
         voice = { autoplay = true, local_tts = { fake .. "/wtts" }, local_stt = { vim.env.E2E_REAL_WSTT or fake .. "/wstt" }, play_cmd = { fake .. "/play" }, long_silence_s = 6, empty_s = 8, via = {}, speed = 1.0 },
     })

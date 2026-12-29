@@ -1,4 +1,4 @@
--- The large model runs only while words are needed (`wstt record --standby`; 🧑 2026-12-26 "run the large model only for. Input and command mode"): what the plugin tells wstt and when,
+-- The large model runs only while words are needed (`wstt record --standby`): what the plugin tells wstt and when,
 -- and that nothing said around the word that wakes it is lost: `nvim --headless -u NONE -l tests/standby.lua`. A made-up wstt: the test writes its lines and reads what it is told.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
@@ -134,12 +134,12 @@ err("\nkws: ATTENTION t=80.000\n") mode("live", 78)
 ck("a reply opens", wait(1000, open), told)
 local n_sent = #sent
 partial("Attention. Before the change") wait(300)
-err("\nmic: AirPods Pro 2 83.500\n") wait(300)
+err("\nmic: USB Microphone 7 83.500\n") wait(300)
 partial("and after it.") wait(400) err("\nkws: TOMATO t=88.000\n") partial("Tomato.")
 ck("a reply said across a change of microphone goes whole", wait(8000, function() return #sent > n_sent end) and sent[#sent] == "Before the change and after it.", sent)
 ck("and wstt is told to sleep", wait(6000, function() return last() == "standby 88.000" end), told)
 mode("standby", 90)
-ck("the log names the microphone", table.concat(voice.log_lines(), "\n"):find("microphone AirPods Pro 2 from 83.50 s", 1, true), nil)
+ck("the log names the microphone", table.concat(voice.log_lines(), "\n"):find("microphone USB Microphone 7 from 83.50 s", 1, true), nil)
 
 -- wstt that never follows is told again, slowly
 hf.toggle(conv.ctxs[A.key]) wait(300)

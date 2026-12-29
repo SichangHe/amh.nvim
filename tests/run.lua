@@ -14,7 +14,7 @@ local function check(name, got, want)
 end
 
 check("parse_zuliprc", { api.parse_zuliprc({ "[api]", "email=a@b.c", "key = k1", "site=https://x.zulipchat.com/" }) }, { { email = "a@b.c", key = "k1", site = "https://x.zulipchat.com" } })
-do -- 🧑 "I'm still seeing old threads ... agent switching also gives them as options": closed tasks' topics leave the list unless unread
+do -- closed tasks' topics leave the list unless unread
     local voice = require("zulip.voice")
     voice.closed = { done = true, done_unread = true }
     local m = function(id, subject, flags) return { type = "stream", stream_id = 1, display_recipient = "t", subject = subject, id = id, flags = flags, sender_id = 2 } end
@@ -27,7 +27,7 @@ do -- 🧑 "I'm still seeing old threads ... agent switching also gives them as 
     sidebar.muted = {}
     voice.closed = {}
 end
-do -- 🧑 "the web app is able to highlight only the sentence being spoken": the sentence's columns inside its block, across Markdown and a line break
+do -- the sentence's columns inside its block, across Markdown and a line break
     local p, v = require("zulip.player"), require("zulip.voice")
     local c = "Body.\n\nFirst sentence here is long enough to be a chunk of its own, really it is. Second sentence has **bold** words and 6.0% of things\nin it, which is more text. Third one ends it all."
     local it = v.message(c)
@@ -36,7 +36,7 @@ do -- 🧑 "the web app is able to highlight only the sentence being spoken": th
     check("sentence ranges", { p.chunk_range(lines, it, 1, 1), p.chunk_range(lines, it, 1, 2), p.chunk_range(lines, it, 1, 3) }, { { 0, 0, 0, 74 }, { 0, 75, 1, 26 }, { 1, 27, 1, 49 } })
     check("sentence from elapsed share", { p.sentence_at(it.chunks[2], 0.1), p.sentence_at(it.chunks[2], 0.6), p.sentence_at(it.chunks[2], 0.95) }, { 1, 2, 3 })
 end
-do -- 🧑 "using buffer switching lands me at the top of each buffer instead of where I was": a reload while hidden must not lose the spot
+do -- a reload while hidden must not lose the spot
     local real = api.request
     local n_msgs = 30
     local function msgs()
@@ -106,7 +106,7 @@ do -- offline outbox, as in the web app: a send with no connection is queued and
     conversation.outbox_flush()
     vim.wait(2000, function() return conversation.outbox_count() == 0 end)
     check("sent when back online", { conversation.outbox_count(), posted[1] }, { 0, "queued hello" })
-    -- 🧑 "[two other programs] should be made bullet-proof / Also try to do so with amh web app and nvim_zulip": a post whose answer was lost is looked for, never posted twice
+    -- a post whose answer was lost is looked for, never posted twice
     lose = true
     conversation.outbox_add({ params = { type = "stream", to = 1, topic = "t", content = "lost answer" }, name = "t", sent_at = os.time() })
     conversation.outbox_flush()
@@ -120,7 +120,7 @@ do -- offline outbox, as in the web app: a send with no connection is queued and
     package.loaded["zulip.outbox"] = nil
     api.account = account
 end
-do -- 🧑 "The speech drops numbers. E.g. 6.0% gets pronounced as zero percent": same strings as the service's text.mjs, so the pre-rendered audio matches
+do -- numbers and symbols are spoken: same strings as the service's text.mjs, so the pre-rendered audio matches
     local speech = require("zulip.voice")._speech_text
     for _, case in ipairs({
         { "It allows ~2%/hour.", "It allows about 2 percent per hour." },
@@ -186,7 +186,7 @@ conversation.flush_read(obuf)
 check("not read while on its last line", flagged, {})
 vim.api.nvim_win_set_cursor(owin, { spans[22].last + 1, 0 })
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = obuf })
-conversation.flush_read(obuf)   -- 🧑 "mark messages as read after cursor go pass it": marks are batched (`READ_BATCH_MS`), so the test sends the batch itself
+conversation.flush_read(obuf)   -- marks are batched (`READ_BATCH_MS`), so the test sends the batch itself
 check("read up to the message the cursor went past", flagged, { 21, 22 })
 local before_line = vim.api.nvim_get_current_line()
 local before_row = vim.api.nvim_win_get_cursor(owin)[1]

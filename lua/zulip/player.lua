@@ -60,9 +60,9 @@ end
 
 --- Silence played before each start of speech, so the audio device's start-up never clips or fades in the first word.
 M.LEAD_IN_MS = 100
---- 🧑 2026-12-06 "playback start fades in, so the first word is inaudible": an output device that was idle (a speaker or headset that slept) takes longer than `LEAD_IN_MS` to wake and ramps up
---- after it. When no audio of ours played in the last `WARM_MS`, the silence is `WAKE_LEAD_IN_MS` long (the human heard no gap before the first word on a device that was awake).
--- 2026-12-23: 100 and 300 ms (150 and 600 before). The silence had been missing from the laptop's own speech (32-bit samples, see `local_tts.to_16bit`), and the human now wants no waiting.
+--- The first word can be lost in a fade-in: an output device that was idle (a speaker or headset that slept) takes longer than `LEAD_IN_MS` to wake and ramps up
+--- after it. When no audio of ours played in the last `WARM_MS`, the silence is `WAKE_LEAD_IN_MS` long (on a device that was awake no gap is heard before the first word).
+-- 100 and 300 ms (150 and 600 before). The silence had been missing from the laptop's own speech (32-bit samples, see `local_tts.to_16bit`), and waiting is to be as short as possible.
 M.WAKE_LEAD_IN_MS, M.WARM_MS = 300, 5000
 M.audio_end_ms = nil
 --- The silence to play before this start of speech.
@@ -149,7 +149,7 @@ function M.attach(buf)
         callback = function()
             local run = M.run
             if run and run.buf == buf and run.following then
-                -- 🧑 "it still does not scroll to the place where we are playing": a move the player made in a window that was not current fires
+                -- Else the view stops scrolling to what plays: a move the player made in a window that was not current fires
                 -- CursorMoved only later, when the window is entered, and switched following off. A cursor standing where the player put it is never the human's move.
                 local at = vim.api.nvim_win_get_cursor(0)
                 local ours = run.last_set and at[1] == run.last_set[1] and at[2] == run.last_set[2]
@@ -283,7 +283,7 @@ end
 
 --- The chunk (0-based) of `message` to read from for a cursor at `row`, `col` (0-based) of the message's `lines` (its content as shown): the one under the cursor, else the next one below.
 --- Past the last one, and in it when nothing follows the message (`newest`: where the cursor stands after a thread was opened): the whole message, 0.
--- 🧑 2026-12-23 "I should be able to start a playback in a finer granularity instead of just a message. Currently, if I press I in the middle of a message, it just starts playing at the front."
+-- A reading can start inside a message, not only at its front.
 function M.chunk_at(lines, message, row, col, newest)
     local item = item_of(message)
     for idx = 0, item.n - 1 do
@@ -359,7 +359,7 @@ local function highlight(run, follow)
     if not first then
         return voice.log("player: no highlight or cursor move for message %s chunk %d: its text is not in the buffer", tostring(item.message.id), run.idx)
     end
-    -- 🧑 "the web app is able to highlight only the sentence being spoken": the chunk's words are found in the block's lines; the whole block if they cannot be
+    -- As in the web app, the highlight follows single sentences: the chunk's words are found in the block's lines; the whole block if they cannot be
     local range = M.chunk_range(vim.api.nvim_buf_get_lines(run.buf, first - 1, last, false), item, run.idx, run.sentence_for == run.idx and run.sentence or 1)
     local col = 0
     if range then
@@ -368,7 +368,7 @@ local function highlight(run, follow)
     else
         vim.api.nvim_buf_set_extmark(run.buf, ns, first - 1, 0, { end_row = last, end_col = 0, hl_group = "ZulipReading", hl_eol = true })
     end
-    -- 🧑 "it still does not move the cursor according to where the readback is at": with following, the cursor sits at the start of the sentence
+    -- The cursor moves along with what is read: with following, the cursor sits at the start of the sentence
     -- being read, moving with it (the view centred there); when a chunk ends, `feed` puts it at that chunk's end
     if follow and run.following then
         move_cursor(run, first, col)
@@ -507,7 +507,7 @@ local function request(item, from, n, callbacks, now)
             return done()
         end
         voice.fetch(rendered, done)
-    -- 🧑 2026-12-22 after "next message" the loading sound played ~16 s (web, relay queued=15538ms): the look-ahead request reached the relay first and was rendered
+    -- After "next message" the waiting sound could play for many seconds (web): the look-ahead request reached the relay first and was rendered
     -- whole before the chunk waited for. Look-ahead says so (`ahead`): the relay renders what a human waits for first.
     end, { trace = now, ahead = not now })
 end
@@ -523,7 +523,7 @@ local function get_bundle(item, idx, on_done, now)
     end
     if src == 2 then   -- a request in flight makes it: no request of its own
         local flight = flight_of(item, idx)
-        -- 🧑 2026-12-19 "Sometimes the web app takes forever to. Play a play playback." (web reports 2026-12-22 19:01, 19:26): the chunk waited for sat in a look-ahead
+        -- A playback could take very long to start: the chunk waited for sat in a look-ahead
         -- request, which answers only when all its chunks are made. It is asked for alone as well (once), the relay renders it first, and the first answer plays.
         -- Local speech has one engine and no priorities: its jobs of at most 3 chunks go on as they are.
         if now and flight.ahead and not require("zulip.local_tts").enabled() then
@@ -625,7 +625,7 @@ local function load(run, gen)
         report("no speech after " .. timeout_ms / 1000 .. " s")
     end))
     -- a jump to a chunk nothing makes yet: the look-ahead (made for where the reading was) is stale and this chunk goes first. A chunk the
-    -- look-ahead already made or is making keeps it, and the jobs after it (🧑 2026-12-17 "a lot of loading sound when it should instead play":
+    -- look-ahead already made or is making keeps it, and the jobs after it (else the waiting sound plays where speech should:
     -- every chunk load superseded the look-ahead of that very chunk, which was then made again behind the dropped one, 2-5 s per chunk).
     -- A new reading's stale look-ahead is superseded by `drop_run`.
     if source_of(item, run.idx) == 3 then
@@ -634,8 +634,8 @@ local function load(run, gen)
     get_bundle(item, run.idx, function(err, bundle)
         report(err and "could not get speech for the message: " .. tostring(err), bundle)
     end, true)
-    -- web log 2026-12-26 23:28: the service's own audio was ready 4 s after the wait began, but only the page's own request, delayed by the network, ended the
-    -- wait (24 s). It ends the wait here too.
+    -- The service's own audio can be ready seconds into a wait while the page's own request is delayed by the network; if only that request ended the
+    -- wait, it would last far longer. The service's audio ends the wait here too.
     local idx = run.idx
     voice.on_prepared = not done and function(message_id)
         if done or message_id ~= item.message.id then return end
@@ -686,14 +686,14 @@ local function start_process(run, gen)
     local item, bundle = run.items[run.i], run.bundle
     local epoch = run.gen
     local k = run.idx - bundle.firstIdx
-    -- where this chunk's audio starts is the core's: where the human paused this very chunk, else its start (a seek never goes with another chunk: 2026-12-10 "cut to ~0.3 s")
+    -- where this chunk's audio starts is the core's: where the human paused this very chunk, else its start (a seek never goes with another chunk: the audio would be cut very short)
     local seek_ms = nav.seek(run.key, item.message.id, run.idx)
     local offset_ms = (bundle.offsetsMs[k + 1] or 0) + seek_ms
     local started_ms = vim.uv.now()
     local speed = config.voice.speed
     local proc_key = {}
     local bytes = bundle.bytes
-    -- a WAV read from a pipe with `-ss` stops early (ffmpeg plays ~0.4-0.9 s of it, then exits 0: the wtts "plays nothing" bug, 2026-11-28),
+    -- a WAV read from a pipe with `-ss` stops early (ffmpeg plays ~0.4-0.9 s of it, then exits 0: the wtts "plays nothing" bug),
     -- so a WAV bundle (local speech) is cut here instead and played without `-ss`
     local wav = bytes:sub(1, 4) == "RIFF" and require("zulip.local_tts").parse_wav(bytes)
     local lead_ms = M.lead_in_ms()
@@ -768,7 +768,7 @@ local function start_process(run, gen)
     run.play = { item = item, bundle = bundle, offset_ms = offset_ms, started_ms = started_ms + lead_ms, speed = speed }
     prepare_ahead(run)
     feed(run, STARTED, gen, 0)
-    -- the position is this process's from now on: a pause before the first tick must not save the previous chunk's (🧑 2026-12-11 log 16:39:04: "+14692 ms, 44 bytes", an empty replay)
+    -- the position is this process's from now on: a pause before the first tick must not save the previous chunk's (the replay would be empty)
     if M.run == run then nav.event(run.key, ("P %d"):format(seek_ms)) end
 end
 
@@ -798,7 +798,6 @@ local function tick(run)
     feed(run, TICK, p and 1 or 0)
 end
 
---- 🧑 "the Rust core should call. An interface. And adding the [actions] or some sort of. Channel message send to force things to happen."
 --- Step the core with an event (`tag`, `a`, `b`) and perform what it returns, in its order: silence, ended, started, request.
 function feed(run, tag, a, b)
     local lib = core.lib()
@@ -819,7 +818,7 @@ function feed(run, tag, a, b)
         end
     end
     if ended == ended then
-        -- 🧑 "When a chunk of audio has been played, it should teleport the cursor. To the end of that."
+        -- A finished chunk leaves the cursor where it ends.
         local i, idx = pos_of(run, ended)
         if run.following then
             cursor_to_end_of(run, run.items[i], idx)
@@ -837,7 +836,7 @@ function feed(run, tag, a, b)
         return
     end
     if started == started then
-        -- 🧑 "the notice plays between chunks": the core hears every boundary, so it can place a sound there (the hands-free poll sees only the whole reading)
+        -- So that the notice can play between chunks, the core hears every boundary, so it can place a sound there (the hands-free poll sees only the whole reading)
         if run.began then vim.schedule(function() require("zulip.handsfree").boundary() end) end
         run.began = true
         run.i, run.idx = pos_of(run, started)
@@ -927,7 +926,7 @@ end
 
 --- Message `id` of `buf` has a new text; `again()` reads it from its start. As on the web, the one being read stops, "The message was updated." is said, and the new text is read;
 --- one still to come is read anew when its turn comes (its old chunks would no longer be in the buffer).
--- playtest 2026-12-23: the old text went on, with errors for rows that were gone, and the message stayed unread
+-- Else the old text goes on, with errors for rows that were gone, and the message stays unread
 function M.edited(buf, id, again)
     local run = M.run
     if not run or run.buf ~= buf then return end
@@ -958,7 +957,7 @@ end
 --- When `config.voice.autoplay` and the unread `messages` of `buf` hold one nobody has queued yet: they join the running queue of that buffer,
 --- else `start()` begins a reading (what it reads is the core's); a reading of another buffer yields only if it is autoplay.
 function M.autoplay(buf, key, messages, mark, start)
-    -- 🧑 "It plays back other agents' messages while I am seeing a different thread": only the conversation open now autoplays
+    -- Other agents' messages must not play while another thread is looked at: only the conversation open now autoplays
     local current = require("zulip.conversation").current
     if not current or current.key ~= key then
         return
@@ -970,7 +969,7 @@ function M.autoplay(buf, key, messages, mark, start)
         return
     end
     -- what an arrival does is the core's (`app_arrival`, DESIGN step 5): nothing starts while the human dictates, a reply is open or command mode listens
-    -- (🧑 "if I turn on autoplay, and then I. Manually open up the voice input. It doesn't pause"; 🧑 2026-12-02 "playback kept talking after command mode started");
+    -- (playback must not talk over voice input or command mode);
     -- a reading of this thread goes on through it, autoplay or not (the web's rule); else autoplay starts one unless the human reads another thread
     local run, hf = M.run, require("zulip.handsfree")
     local blocked = voice.session ~= nil or hf.reply ~= nil or hf.in_command()
@@ -1037,8 +1036,7 @@ local TAP_STATUS = { loading = 1, playing = 2, paused = 3, error = 4 }
 --- a reading whose audio failed is retried now (not after the backoff); a reading the human paused stays paused; one held otherwise resumes; with no reading,
 --- a reading cut off in the thread shown goes on.
 --- The connection to Zulip was lost: whether a reading was going on (not paused) then, the only reading a reconnect may continue.
--- 🧑 2026-12-21 "even when. Auto play is disabled. It starts playing when the laptop is. Sleeping and then waking up" (log 15:28:08: "connection back (status 0): resume"
--- with nothing playing before the sleep): a reconnect with nothing loaded resumed whatever reading had been cut off at any time.
+-- Waking from sleep must not start playback, least of all with autoplay off: a reconnect with nothing loaded resumed whatever reading had been cut off at any time.
 function M.connection_lost()
     M.reading_at_drop = M.run ~= nil and not M.paused()
 end
@@ -1096,7 +1094,7 @@ function M.change_speed(delta)
     M.paint()
 end
 
---- Continue the current reading whatever stopped it: the human's pause, or a hold left behind (🧑 2026-12-01 "It got stuck after switching to an urgent thread that redirects back. It could not resume the playback, even after I said resume":
+--- Continue the current reading whatever stopped it: the human's pause, or a hold left behind (a reading must not be left stuck:
 --- command mode held the reading, the switch dropped the hold without resuming, and "resume" only undid a pause). Returns whether there was a reading.
 function M.continue()
     local run = M.run

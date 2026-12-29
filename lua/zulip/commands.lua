@@ -1,5 +1,5 @@
 --- Command-mode grammar, the same as the web app's (zulip-voice/v2/grammar.mjs `navCommand` and voicecontrol.mjs `runCommands`).
--- 🧑 "We may have feature parity problems between the two ... Is there a good way we can maintain both and keep them in sync"
+-- The two clients are to have the same features and be kept in step.
 local M = {}
 
 local NUMBERS = { to = 2, too = 2, won = 1, ["for"] = 4, one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8, nine = 9, ten = 10 }
@@ -100,7 +100,7 @@ end
 --- `{ kind = "nav", nav }`, `{ kind = "pause" }`, `{ kind = "play" }`, `{ kind = "switch", name }`, `{ kind = "switch_back" }`,
 --- `{ kind = "next_agent" }`, `{ kind = "send_log" }`, `{ kind = "cancel" }`; words understood as nothing go to `ignored`.
 function M.parse(words, cancel_word)
-    -- 🧑 2026-12-01 "it registers switchback as one single word and fails to recognize the command": the recognizer fuses some command words
+    -- The recognizer fuses some command words
     local split_words = {}
     for _, w in ipairs(words) do
         for _, part in ipairs(FUSED[w] or { w }) do

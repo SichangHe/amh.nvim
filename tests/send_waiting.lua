@@ -1,5 +1,5 @@
 --- A reply while the calls of the minute are used up, headless, with a stubbed curl: `nvim --headless -u NONE -l tests/send_waiting.lua`.
---- playtest 2026-12-23: it waited 40 s behind polls and loads, and was posted twice: the first post still waited for the call cap when the core had it posted again.
+--- It once waited 40 s behind polls and loads, and was posted twice: the first post still waited for the call cap when the core had it posted again.
 vim.env.XDG_STATE_HOME = vim.fn.tempname()
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local bin = vim.fn.tempname()

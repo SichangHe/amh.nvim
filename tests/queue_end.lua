@@ -1,4 +1,4 @@
--- 🧑 2026-12-12 "instead of using words for end of. Message. We should revert back to the beeping.": a reading that runs out by itself sends the core tag 29 (queue end),
+-- The end of a reading is a tone, not words: a reading that runs out by itself sends the core tag 29 (queue end),
 -- and the core's `end` tone (the old "nothing" notes 587, 440) plays; a stop or a switch to another reading sends nothing and plays no tone.
 -- `ZULIP_VOICE_CORE_LIB=... nvim --headless -u NONE -l tests/queue_end.lua`
 vim.env.XDG_STATE_HOME = vim.fn.tempname()

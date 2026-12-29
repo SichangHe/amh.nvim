@@ -2,8 +2,6 @@
 
 (authored by agents unless marked 🧑)
 
-🧑 request: "Yes have an agent build a Zulip nvim integration"
-
 before you change something: [traps that no test catches](pitfalls.md)
 
 modules in `lua/zulip/`
@@ -18,13 +16,12 @@ modules in `lua/zulip/`
         - a `RATE_LIMIT_HIT` (another user of the key) pauses all calls for 10 s
     - returns a job; `kill` stops it whether it waits for a slot or runs
 - `core`: the voice core, Rust state machines shared with the voice web app, loaded through LuaJIT FFI
-    - 🧑 "Keep the core in agent manager. And. Produce public. Binarys releases through GitHub actions. And then. The Zulip plugin would just. Download that binary."
+    - agent_manager holds the core's source; release binaries are published, and the plugin downloads them
     - source `zulip-voice/core` in SichangHe/agent_manager; Verus proves each machine's rules, seeded simulations test them under faults; `src/ffi.rs` documents the C functions
     - `build.lua` (lazy.nvim runs it on install and update) and first use download release `voice-core-abi<ABI>` of this repository (copied by hand from agent_manager, which builds it: `gh release upload`) for this OS and CPU into `stdpath("data")/zulip/`
         - `ABI` in `core.lua` must equal `ABI` in `src/ffi.rs`; a signature change bumps both, so an older plugin keeps its release
     - one clock for every call: `vim.uv.now()`
 - `events`: owns one queue while the sidebar is visible
-    - 🧑 "Can it be push-based"
     - `POST /register` subscribes to `message` and `update_message_flags` before fetching the initial snapshot
     - the core's `conn` decides; this module runs the requests and feeds back outcomes
         - one request at a time; polls ask from the queue's latest event id, which never goes back
