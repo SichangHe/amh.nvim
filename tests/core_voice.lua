@@ -70,10 +70,8 @@ do
     local real_earcon = voice.play_earcon
     voice.play_earcon = function(kind, then_do) sounds[#sounds + 1] = kind; if then_do then then_do() end end
     kws(10, "ATTENTION")
-    local t0 = vim.uv.now()
-    -- the start sound waits for the end sound of the reply before, which can take longer than `settle` (on a Mac)
+    -- the start sound waits for the end sound of the reply before, which takes 0.25 to 0.4 s on a Mac, longer than `settle`
     check("start word: its start sound", vim.wait(5000, function() return vim.tbl_contains(sounds, "ready") end, 10), true)
-    print(("start sound after %d ms"):format(vim.uv.now() - t0))
     settle()
     local opened = #sounds
     partial(1.5, "Run the unit tests now. Tomato.")
