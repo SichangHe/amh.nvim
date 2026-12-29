@@ -1,5 +1,5 @@
---- Desktop notifications for urgent messages (manager request: "The nvim zulip plugin should create desktop notifications
---- using oscscript or something for urgent messages"). Urgent = a new message from someone else in a channel of `notify.channels`.
+--- Desktop notifications for urgent messages, with the notifier of the system (`osascript` on a Mac).
+--- Urgent = a new message from someone else in a channel of `notify.channels`.
 local config = require("zulip.config")
 local M = {}
 
