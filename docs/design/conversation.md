@@ -20,7 +20,7 @@ above: [design](../design.md)
         - a name not listed: the topics are fetched anew once (`sidebar.find_or_fetch`; also for `[switch: ]` lines and `:ZulipSwitch NAME`)
     - `compose`: one `acwrite` buffer; `BufWriteCmd` sends, so `:w` works
     - `send`: `POST /messages`, `type` `stream` or `direct`; then deletes the compose buffer and reloads
-        - each message moves through the core's `outbox` machine: after a post with no answer it is looked for among the conversation's 50 newest messages (own, same text, sent since) before any new post, so it is never posted twice
+        - each message moves through the core's `outbox` machine: after a post with no answer it is looked for among the conversation's 50 newest messages (own, same text, sent since) before any new post, so it is not posted twice, unless the server accepts the first one only after that look
         - no answer: the message moves to a file of the account, `stdpath("state")/zulip_outbox3-*.txt` (`outbox_store`), with its machine state and is retried every 15 s and when the server answers again; a message failing only for lack of a connection is never dropped
         - refused by the server: the compose buffer stays with the error; a queued one is dropped with the error
         - a library that cannot be loaded is reported; the compose buffer stays

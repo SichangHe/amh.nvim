@@ -52,7 +52,7 @@ To have new messages read aloud, use `opts = {}`. Voice needs `ffmpeg` (on Linux
     - [all options with their defaults](lua/zulip/config.lua)
 - working on it
     - [design](docs/design.md), [voice design](docs/voice.md), [updating while running](docs/design/updates.md)
-    - [tests](docs/tests.md), [end-to-end tests](docs/e2e.md)
+    - [traps](docs/pitfalls.md), [tests](docs/tests.md), [end-to-end tests](docs/e2e.md)
     - [CPU, memory, disk and network use](resource_usage.md)
 
 ## Limits

@@ -2,6 +2,8 @@
 
 (authored by agents unless marked 🧑)
 
+before you change something: [traps that no test catches](pitfalls.md)
+
 🧑 "We should separate out the voice services and allow the NeoVim Zulip plugin to also use it."
 🧑 "The agent switching control should also work in nvim"
 🧑 "Ideally, the experience would be similar to the web." (model: `agent_managers/zulip-voice/v2/design.md`)

@@ -31,4 +31,4 @@ Static check 2026-12-23 at 88be533. Nothing was run. CPU, RAM and disk rates are
 ## Tests
 
 - `tests/all.sh` and `tests/e2e/all.sh` start one headless Neovim at a time and download the voice core once per run. Each e2e scenario stops after 180 s; `tests/all.sh` has no time limit, so run it under `timeout`.
-- CI runs both on every push. Put `[skip ci]` in documentation commits: this also avoids reloading every open Neovim.
+- CI runs both on every push. Put `[skip ci]` in documentation commits: this also avoids reloading every open Neovim, but holds back tested commits below that are not installed yet ([traps](docs/pitfalls.md)).

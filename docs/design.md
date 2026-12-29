@@ -4,6 +4,8 @@
 
 🧑 request: "Yes have an agent build a Zulip nvim integration"
 
+before you change something: [traps that no test catches](pitfalls.md)
+
 modules in `lua/zulip/`
 - `config`: option table; `setup` overrides it in place
 - `api`: async calls to the Zulip REST API through `curl`
