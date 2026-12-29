@@ -103,7 +103,7 @@ end
 --- A new named pipe for `wstt record --audio-to` (16 kHz mono, 16 bits), or nil. In Neovim's own temporary directory, which goes with it.
 function M.pipe()
     if vim.fn.has("win32") == 1 then return nil end
-    local path = vim.fn.tempname() .. ".pcm"
+    local path = vim.fn.tempname() .. ".recent"
     local ok, r = pcall(function() return vim.system({ "mkfifo", "-m", "600", path }):wait(1000) end)
     return ok and r.code == 0 and path or nil
 end
