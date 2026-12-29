@@ -9,7 +9,7 @@ setup
 - macOS: allow your terminal to use the microphone in System Settings, Privacy & Security
 - speech is made and recognized by one of these
     - on this machine: `wtts` ([works-tts](https://github.com/SichangHe/works-tts)) and `wstt` ([works-stt](https://github.com/SichangHe/works-stt)), used by default when they are on the `PATH`
-    - by agent_manager's voice service (not public at the moment), through the private channel `voice-relay`
+    - by agent_manager's voice service, through the private channel `voice-relay`
         - the `zuliprc` must be of the account that the service serves
     - `:ZulipVoiceRemote on|off` uses the service although the local programs are there, to save battery
         - only the 4 control words (see hands-free) are then recognized here
@@ -70,4 +70,4 @@ when something goes wrong
     - only while voice control or dictation has the microphone open
     - `:ZulipVoiceLog` then uploads it too; `:ZulipVoiceRecent` lists and plays it
 - `:ZulipVoiceCore` goes back to an earlier version of the downloaded library
-- a guide for your coding agent: `zulip-voice/skills/voice-doctor/SKILL.md` in agent_manager (not public at the moment)
+- a guide for your coding agent: [voice-doctor](https://github.com/SichangHe/agent_manager/blob/main/zulip-voice/skills/voice-doctor/SKILL.md)

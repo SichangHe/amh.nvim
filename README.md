@@ -2,7 +2,7 @@
 
 (authored by agents unless marked 🧑)
 
-Read, hear and answer your [Zulip](https://zulip.com) conversations in Neovim. It is made for people who work with many coding agents that report in Zulip, each agent in its own Zulip topic. AMH (agent_manager), a program that runs such agents, sets that up; it is not public at the moment. Reading and replying work with any Zulip account. Its name was nvim_zulip until December 2026; its commands still begin with `:Zulip`.
+Read, hear and answer your [Zulip](https://zulip.com) conversations in Neovim. It is made for people who work with many coding agents that report in Zulip, each agent in its own Zulip topic. [AMH (agent_manager)](https://github.com/SichangHe/agent_manager), a program that runs such agents, sets that up. Reading and replying work with any Zulip account. Its name was nvim_zulip until December 2026; its commands still begin with `:Zulip`.
 
 [![One-minute demo without sound: open an agent's conversation, answer it, then switch and answer by voice](https://github.com/SichangHe/amh.nvim/releases/download/demo/amh-nvim.gif)](https://github.com/SichangHe/amh.nvim/releases/download/demo/amh-nvim.mp4)
 
@@ -42,7 +42,7 @@ To remove the plugin, delete its line, the folder `zulip` in `:echo stdpath("dat
 To have new messages read aloud, use `opts = {}`. Voice needs `ffmpeg` (on Linux also PulseAudio, or PipeWire in its place), and something that makes and recognizes speech:
 
 - on a Mac: [works-tts](https://github.com/SichangHe/works-tts) and [works-stt](https://github.com/SichangHe/works-stt), used by themselves once installed
-- else, such as on Linux: the voice service of agent_manager, a program you run yourself on another machine; the plugin talks to it through a private Zulip channel. It is not public at the moment, so for now you can set up voice only on a Mac; reading and replying work everywhere
+- else, such as on Linux: the [voice service](https://github.com/SichangHe/agent_manager/tree/main/zulip-voice/service) of agent_manager, a program you run yourself on another machine; the plugin talks to it through a private Zulip channel
 
 `:ZulipVoiceCheck` tells you what works. The rest is in [the voice guide](docs/use/voice.md).
 
