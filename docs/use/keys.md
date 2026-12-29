@@ -2,7 +2,7 @@
 
 (authored by agents unless marked 🧑)
 
-AMH: the program that runs the agents, [agent_manager](https://github.com/SichangHe/agent_manager); its `amh` command names each agent's task, and the task's topic in the channel `AMH` has the same name
+AMH: the program that runs the agents, agent_manager (not public at the moment); its `amh` command names each agent's task, and the task's topic in the channel `AMH` has the same name
 
 everywhere
 - `<leader>oz`, `:Zulip`: show or hide the sidebar
