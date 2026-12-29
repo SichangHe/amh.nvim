@@ -162,16 +162,16 @@ do
     check("start word inside the stream: session open", hf.reply ~= nil, true)
     partial(0.2, "Attention.")
     partial(2, "Attention! I did not.")
-    partial(1, "Attention! I did not read any of your previous.")
-    partial(2, "Attention. I did not read any of your previous responses. Give me.")
-    partial(2, "Attention. I did not read any of your previous responses. Give me a new summary of.")
+    partial(1, "Attention! I did not see any of your yellow.")
+    partial(2, "Attention. I did not see any of your yellow umbrellas. Give me.")
+    partial(2, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of.")
     clock = clock + 100; settle(300)
-    partial(2, "Attention. I did not read any of your previous responses. Give me a new summary of the whole plan.")
+    partial(2, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden.")
     check("start word inside the stream: still open after 8 s of speech", hf.reply ~= nil, true)
-    partial(1, "Attention. I did not read any of your previous responses. Give me a new summary of the whole plan, of what we do.")
-    kws(1, "TOMATO"); partial(0.5, "Attention. I did not read any of your previous responses. Give me a new summary of the whole plan, of what we do. Tomato.")
+    partial(1, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden, of what we grow.")
+    kws(1, "TOMATO"); partial(0.5, "Attention. I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden, of what we grow. Tomato.")
     after_end()
-    check("start word inside the stream: sent", sent, { "I did not read any of your previous responses. Give me a new summary of the whole plan, of what we do." })
+    check("start word inside the stream: sent", sent, { "I did not see any of your yellow umbrellas. Give me a new drawing of the whole garden, of what we grow." })
 end
 
 -- 🧑 2026-12-02 "the urgent-message voice notice plays over my own speech": the core releases the notice only in standby while the human is silent and not dictating

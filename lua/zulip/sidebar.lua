@@ -90,7 +90,7 @@ end
 --- A conversation is a channel topic `{ stream_id, topic }` or a direct message `{ user_ids }`,
 --- plus `key`, `name`, `newest_id` and `n_unread`.
 --- Topics differing only in case are one conversation, as on the server.
---- 🧑 "I think I should talk to Stock Loss Swap, but there's no such thread on my side": the list came only from the newest `n_recent` messages,
+--- 🧑 "I think I should talk to [a thread], but there's no such thread on my side": the list came only from the newest `n_recent` messages,
 --- so an open task that had been quiet for days had no row. Every topic the service lists as an open task (its priorities) gets a row in AMH.
 function M.add_open_tasks(conversations, subscriptions)
     local amh = vim.iter(subscriptions):find(function(sub) return sub.name == "AMH" end)

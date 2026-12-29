@@ -1181,14 +1181,14 @@ function S.segments_heard_again_as_one(e2e)
     w.mic("kws", "ATTENTION")
     e2e.wait("the reply opens", function() return require("zulip.handsfree").reply ~= nil end)
     vim.wait(300)
-    w.say("attention count the tasks using the ghost.") vim.wait(1300) w.commit(0, "attention count the tasks using the ghost.")
-    w.say("Stuff, then steal from it.") vim.wait(1300) w.commit(1, "Stuff, then steal from it.")
+    w.say("attention set the plates beside the stove.") vim.wait(1300) w.commit(0, "attention set the plates beside the stove.")
+    w.say("Lamp, then eat from it.") vim.wait(1300) w.commit(1, "Lamp, then eat from it.")
     w.say("Now")
-    w.mic("join", "0 1 attention count the tasks using the ghost stuff, then steal from it.")
+    w.mic("join", "0 1 attention set the plates beside the stove lamp, then eat from it.")
     vim.wait(800)
     w.say("tomato") w.mic("kws", "TOMATO")
     e2e.wait("the reply is posted", function() return #posts(e2e) > 0 end, 10000)
-    e2e.ck("the reply is one sentence, nothing lost", posts(e2e)[1].content == "count the tasks using the ghost stuff, then steal from it. Now", posts(e2e))
+    e2e.ck("the reply is one sentence, nothing lost", posts(e2e)[1].content == "set the plates beside the stove lamp, then eat from it. Now", posts(e2e))
 end
 
 -- A real join (`tests/stream_join.lua`): it ends in a comma, comes while the next sentence is said, and the partials after it keep the old wording.
