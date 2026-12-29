@@ -321,9 +321,15 @@ function M.stop_watch()
     if timer then timer:stop() timer:close() timer = nil end
 end
 
+--- At a reload and when Neovim ends. A recorder that waits for a microphone that is gone ignores SIGINT, and after a reload nobody knows it any more:
+--- it kept running for hours. `KILL_MS` leaves a sound one the time to close its segment, as `finish` does.
+M.KILL_MS = 10000
 function M.shutdown()
     M.stop_watch()
-    if job then job:kill(2) end
+    if not job then return end
+    local old = job
+    old:kill(2)
+    vim.defer_fn(function() if job == old then old:kill(9) end end, M.KILL_MS)   -- `job` is empty once it has ended
 end
 
 return M

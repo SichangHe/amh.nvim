@@ -92,6 +92,17 @@ config.voice.recent_input, hf.on = INPUT("/nonexistent"), true
 run(8000)
 ck("a failing ffmpeg: told once, no more than 4 starts", told == 1 and count("recording segments of") == 4, lines)
 hf.on = false
+-- a reload: a recorder that waits for sound and ignores SIGINT is ended too, though no later tick knows it
+local silent = recent.pipe()
+config.voice.recent_input, hf.on = { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", silent }, true
+hf.on = false run(6000)
+recent.KILL_MS, hf.on = 1500, true
+local function alive() return vim.iter(require("zulip.guard").processes()):any(function(p) return p.command:find(silent, 1, true) and p.command:find("^ffmpeg") end) end
+ck("the recorder waits for sound", run(5000, alive))
+recent.shutdown()
+ck("it ignores the first signal, as a hung one does", not vim.wait(700, function() return not alive() end, 100))
+ck("a reload ends a hung recorder", vim.wait(5000, function() return not alive() end, 100))
+hf.on = false
 voice.log, vim.notify = vlog, notify
 if fails > 0 then print("FAILED " .. fails) os.exit(1) end
 print("recent_pipe ok")
