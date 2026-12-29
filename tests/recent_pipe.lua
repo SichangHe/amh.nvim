@@ -49,23 +49,49 @@ voice.listener, hf.on = nil, false
 local ended = false
 run(6000, function() recent.flush(function() ended = true end) return ended end)
 ck("a recorder nobody writes to ends", ended, nil)
--- the microphone goes away and sends nothing more (AirPods put away, 2026-12-29): the recorder is started again, the user told once, and it records when sound is back
+-- no sound at all (AirPods put away, 2026-12-29)
 local lines, told, vlog, notify = {}, 0, voice.log, vim.notify
 voice.log = function(f, ...) lines[#lines + 1] = f:format(...) end
 vim.notify = function(m) if m:find("not being recorded") then told = told + 1 end end
-local function restarts() return #vim.tbl_filter(function(l) return l:find("starting the recorder again") end, lines) end
-local gone = recent.pipe()
-local hold = vim.system({ "sh", "-c", 'exec 3<>"$1"; sleep 60', "sh", gone })
-config.voice.recent_input, hf.on = { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", gone }, true
-ck("a silent microphone: started again, 3 times", run(30000, function() return restarts() >= 3 end), lines)
-ck("a silent microphone: the user is told once", told == 1, told)
-local w3 = writer(gone, 660)
-n = #recent.segments()
-ck("sound is back: it records again", run(20000, function() return #recent.segments() >= n + 2 end), lines)
-local before = restarts()
-run(3 * recent.SEGMENT_S * 1000)
-ck("a recorder that records is left alone", restarts() == before, lines)
-w3:kill(9) hold:kill(9) hf.on = false
+local function count(text) return #vim.tbl_filter(function(l) return l:find(text, 1, true) end, lines) end
+local function silent_pipe() local path = recent.pipe() return path, vim.system({ "sh", "-c", 'exec 3<>"$1"; sleep 60', "sh", path }) end
+local AGAIN, INPUT = "starting the recorder again", function(path) return { "-f", "s16le", "-ar", "16000", "-ac", "1", "-i", path } end
+recent.SEGMENT_S = 1
+-- from wstt: the recorder is left alone, the user told once, and it goes on when sound is back
+local quiet, hold = silent_pipe()
+voice.listener, hf.on = { recorder = { audio = quiet } }, true
+run(6000)
+ck("wstt sends nothing: told once, not started again", told == 1 and count(AGAIN) == 0 and count("recording segments of") == 1, lines)
+local n2 = #recent.segments()
+local w3 = writer(quiet, 660)
+ck("wstt sends again: the same recorder goes on", run(9000, function() return #recent.segments() >= n2 + 3 end) and count("recording segments of") == 1 and count("recording again") == 1, lines)
+w3:kill(9) hold:kill(9)
+voice.listener, hf.on = nil, false
+run(9000, function() ended = false recent.flush(function() ended = true end) return ended end)
+-- the microphone through ffmpeg: started again 3 times, then the user is told once and it stays as it is
+lines, told = {}, 0
+local gone, hold2 = silent_pipe()
+config.voice.recent_input, hf.on = INPUT(gone), true
+run(45000, function() return told > 0 end)
+run(5000)
+ck("a microphone without sound: 3 new starts, then told once", count(AGAIN) == 3 and told == 1, lines)
+hf.on = false
+run(15000, function() ended = false recent.flush(function() ended = true end) return ended end)
+hold2:kill(9)
+-- a muted microphone sends silence: recorded like any sound
+lines, told = {}, 0
+config.voice.recent_input, hf.on = { "-re", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono" }, true
+n2 = #recent.segments()
+run(8000)
+ck("a muted microphone is recorded, never started again", #recent.segments() >= n2 + 4 and count("recording segments of") == 1 and told == 0, lines)
+hf.on = false
+run(9000, function() ended = false recent.flush(function() ended = true end) return ended end)
+-- ffmpeg that fails at once is not started without end
+lines, told = {}, 0
+config.voice.recent_input, hf.on = INPUT("/nonexistent"), true
+run(8000)
+ck("a failing ffmpeg: told once, no more than 4 starts", told == 1 and count("recording segments of") == 4, lines)
+hf.on = false
 voice.log, vim.notify = vlog, notify
 if fails > 0 then print("FAILED " .. fails) os.exit(1) end
 print("recent_pipe ok")

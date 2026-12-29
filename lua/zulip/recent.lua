@@ -59,7 +59,14 @@ local function handle()
     return h
 end
 
-local stalls = 0   -- recordings in a row that ended without a finished segment
+M.STALL_SEGMENTS, M.MAX_FAILURES = 2, 3
+local failures, last_source, last_tick = 0, nil, nil   -- recordings in a row that failed or got no sound; what the last one listened to; when `tick` last ran
+
+--- Tell the user that recent voice is not recorded, and why.
+local function say_stopped(why)
+    log("recent: not recording: %s", why)
+    vim.notify("zulip: recent voice is not being recorded: " .. why, vim.log.levels.WARN)
+end
 
 --- A finished segment from ffmpeg's list: renamed to its UTC start, reported to the core, the oldest deleted as it says.
 local function keep(file, start, stop)
@@ -86,7 +93,8 @@ local function collect(r)
     for i = r.seen + 1, #lines do
         local file, a, b = lines[i]:match("^([^,]+),([%d.]+),([%d.]+)$")
         if file then
-            r.seen, r.grew, stalls = i, now_ms(), 0
+            if r.stalled then log("recent: recording again") end
+            r.seen, r.grew, r.stalled, failures = i, now_ms(), nil, 0
             keep(file, r.t0 + math.floor(tonumber(a) * 1000), r.t0 + math.floor(tonumber(b) * 1000))
         end
     end
@@ -132,7 +140,11 @@ local function start()
         collect(r)
         os.remove(r.list)
         for _, f in ipairs(vim.fn.glob(vim.fs.joinpath(M.dir(), prefix .. "-*.m4a"), false, true)) do os.remove(f) end   -- an unfinished piece
-        if result.code ~= 0 and result.code ~= 255 and result.signal ~= 2 and result.signal ~= 15 then log("recent: ffmpeg exit %d: %s", result.code, vim.trim(result.stderr or ""):sub(-200)) end
+        if result.code ~= 0 and result.code ~= 255 and result.signal ~= 2 and result.signal ~= 15 and not r.asked then
+            log("recent: ffmpeg exit %d: %s", result.code, vim.trim(result.stderr or ""):sub(-200))
+            failures = failures + 1
+            if failures > M.MAX_FAILURES then say_stopped("ffmpeg fails; `:ZulipVoiceLog` has the reason") end
+        end
         if run == r then job, run = nil, nil end
         local waiting = flushing
         flushing = {}
@@ -148,23 +160,42 @@ function M.mic_open()
     return require("zulip.handsfree").on == true or require("zulip.voice").session ~= nil
 end
 
+--- Ask the recorder to end: SIGINT, so that ffmpeg closes the current segment, which is kept; SIGKILL for one that still waits for sound seconds later.
+local function finish()
+    job:kill(2)
+    run.asked = (run.asked or 0) + 1
+    if run.asked > (run.source and 3 or 10) then job:kill(9) end
+end
+
+--- 2026-12-29: ffmpeg waited for good for a microphone that was gone (AirPods put away), and nothing said so. A muted microphone is no such case: it sends silence.
+--- No finished segment for `STALL_SEGMENTS` segments: ffmpeg on the microphone is started again, at most `MAX_FAILURES` times in a row. One that reads from
+--- wstt is left alone: wstt opens the microphone again itself, and the recording goes on in the same file. When nothing helps, the user is told once.
+local function watch()
+    if run.restart then return finish() end
+    local stall_ms = M.STALL_SEGMENTS * M.SEGMENT_S * 1000
+    if run.stalled or now_ms() - (run.grew or run.t0) <= stall_ms then return end
+    run.stalled, failures = true, failures + 1
+    if run.source then return say_stopped("no sound from wstt; it goes on when sound is back") end
+    if failures > M.MAX_FAILURES then return say_stopped("no sound from the microphone; switch voice control off and on to try again") end
+    log("recent: no new segment for %d s, starting the recorder again", stall_ms / 1000)
+    run.restart = true
+    finish()
+end
+
 --- Every second: record while the setting is on and the microphone is open; pick up finished segments.
 function M.tick()
     if not lib() then return end
     local want = config.voice.recent == true and #config.voice.via == 0 and M.mic_open()
+    if run and last_tick and now_ms() - last_tick > 5000 then run.grew = now_ms() end   -- the computer slept: no fault of the recorder
+    last_tick = now_ms()
     if run then collect(run) end
+    if not want or M.source() ~= last_source then failures, last_source = 0, M.source() end
     if want and not job then
-        start()
-    elseif job and (not want or run.source ~= M.source() or run.stalled or now_ms() - (run.grew or run.t0) > 2 * M.SEGMENT_S * 1000) then   -- or another wstt has the microphone now: a new recording from that one
-        -- 2026-12-29: ffmpeg waited for good for a microphone that was gone (AirPods put away), and nothing said so
-        if want and run.source == M.source() and not run.stalled then
-            run.stalled, stalls = true, stalls + 1
-            log("recent: no new segment for %d s, starting the recorder again", 2 * M.SEGMENT_S)
-            if stalls == 2 then vim.notify("zulip: recent voice is not being recorded; trying again", vim.log.levels.WARN) end
-        end
-        job:kill(2)   -- SIGINT: ffmpeg closes the current segment, which is kept
-        run.asked = (run.asked or 0) + 1
-        if run.asked > 3 and (run.source or run.stalled) then job:kill(9) end   -- still waiting for sound that never comes: nothing more is recorded in it
+        if failures <= M.MAX_FAILURES then start() end
+    elseif job and (not want or run.source ~= M.source()) then   -- or another wstt has the microphone now: a new recording from that one
+        finish()
+    elseif job then
+        watch()
     end
     if config.voice.recent ~= true and not job then
         if #segs > 0 then M.clear() end

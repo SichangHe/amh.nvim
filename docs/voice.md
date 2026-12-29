@@ -26,7 +26,8 @@ before you change something: [traps that no test catches](pitfalls.md)
 - recent voice (`recent.lua`, `voice.recent`): `ffmpeg` segments of 20 s AAC in `stdpath("state")/zulip_recent`; the voice core (`rc_*`) says which oldest to delete and whether a log uploads them (one tar with `timeline.txt`; the relay unpacks it beside `client.log` under `recent/`)
     - the sound comes from wstt (`--audio-to`, a named pipe; from v0.12.17), which drops nothing and follows a change of the input device; the line "recording segments of 20 s from ..." names the source
     - an older wstt: ffmpeg opens the microphone itself, and at 96000 Hz the files hold only 0.40-0.46 of their stated length: avfoundation in ffmpeg 8 keeps 1 audio buffer and drops it unread when the next comes; no option of ffmpeg helps
-    - no new segment for 40 s: the recorder is started again and the log says so; the second time in a row the user is told
+    - no new segment for 40 s: ffmpeg on the microphone is started again, 3 times in a row at most; one that reads from wstt is left alone, as wstt opens the microphone again itself. When nothing helps, the user is told once and the log says why
+    - wstt never waits for the recorder; a muted microphone is recorded as silence
 - a request also while any request waits, one shared read of the relay channel every 3 s (`FALLBACK_MS`), because the event queue can lose results across reconnects; registration backfills the whole channel
 - `send_when_done` (`<CR>` while recording): flags the session, stops the recorder; `close` writes the buffer once every piece is in
 - `check` (`:ZulipVoiceCheck`): plays 0.3 s of silence, records 4 s, transcribes it, pings the service
