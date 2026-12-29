@@ -46,10 +46,10 @@ vim.wait(5000, function() return hung ~= nil end)
 check("hung engine falls back instead of waiting", hung ~= nil)
 local fell = vim.iter(voice.log_lines()):any(function(l) return l:find("falling back to the voice service", 1, true) end)
 check("fallback is logged", fell)
--- "63.7 vs 68.4 FPS" was read "seven verses four": a sentence pattern dropped the text before each "." that no space follows
-local text = "Got 63.7 vs. 68.4 FPS on v2.0 at 0.12.1. Is it ok? Yes."
+-- "41.2 vs 53.9 FPS" was read "seven verses four": a sentence pattern dropped the text before each "." that no space follows
+local text = "Got 41.2 vs. 53.9 FPS on v2.0 at 0.12.1. Is it ok? Yes."
 check("decimals and versions stay in the chunk", vim.deep_equal(voice.message(text).chunks, { text .. "\u{2029}" }), vim.inspect(voice.message(text).chunks))
-local line = "It ran 63.7 vs. 68.4 FPS here. "
+local line = "It ran 41.2 vs. 53.9 FPS here. "
 -- (local speech is on here: the first chunk of seven sentences is split short, after two, by the core)
 check("long text splits at sentence ends only", vim.deep_equal(voice.message(line:rep(10)).chunks, { line:rep(2):sub(1, -2), line:rep(5):sub(1, -2), line:rep(3):sub(1, -2) .. "\u{2029}" }), vim.inspect(voice.message(line:rep(10)).chunks))
 check("block quote is read quote ... unquote", voice.message("> Be careful here.").chunks[1] == "quote: Be careful here. unquote\u{2029}", vim.inspect(voice.message("> Be careful here.")))
