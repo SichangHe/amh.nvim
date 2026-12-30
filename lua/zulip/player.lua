@@ -708,23 +708,24 @@ local function start_process(run, gen)
     else
         vim.list_extend(cmd, { "-ss", ("%.3f"):format(offset_ms / 1000) })
     end
-    if speed ~= 1 then
-        -- `atempo` takes 0.5 to 2.0, so faster speeds chain two.
-        local filter = speed > 2 and ("atempo=2.0,atempo=%.3f"):format(speed / 2) or ("atempo=%.3f"):format(speed)
-        vim.list_extend(cmd, { "-af", filter .. (wav and "" or (",adelay=%d:all=1"):format(lead_ms)) })
-    elseif not wav then
-        vim.list_extend(cmd, { "-af", ("adelay=%d:all=1"):format(lead_ms) })
-    end
+    local filters = {}
+    -- `atempo` takes 0.5 to 2.0, so faster speeds chain two.
+    if speed ~= 1 then filters[1] = speed > 2 and ("atempo=2.0,atempo=%.3f"):format(speed / 2) or ("atempo=%.3f"):format(speed) end
+    if not wav then table.insert(filters, ("adelay=%d:all=1"):format(lead_ms)) end
+    local filter = #filters > 0 and table.concat(filters, ",") or nil
+    if filter then vim.list_extend(cmd, { "-af", filter }) end
     vim.list_extend(cmd, vim.list_slice(config.voice.play_cmd, 2))
-    local fading = speed == 1 and wav and require("zulip.fading_player").cmd(bytes)
+    -- a WAV is cut above already; another format is cut by the filter
+    local fading = require("zulip.fading_player").cmd(bytes, wav and filter or not wav and ("atrim=start=%.3f,asetpts=PTS-STARTPTS,%s"):format(offset_ms / 1000, filter) or nil)
     if fading then cmd = fading end
-    log("player: start %s at chunk %d (+%d ms), %d bytes, %d chunk(s)", cmd[1], run.idx, offset_ms, #bytes, #bundle.texts)
+    local player_name = fading and "wtts" or cmd[1]
+    log("player: start %s at chunk %d (+%d ms), %d bytes, %d chunk(s)", player_name, run.idx, offset_ms, #bytes, #bundle.texts)
     -- ffplay prints its status line (to stderr) once audio runs, but not at -loglevel quiet: the first such output is the "first audio" mark
     local spawn_opts = { stdin = bytes, text = false }
     local errs = ""
     if trace.active() and (fading or cmd[1]:match("ffplay$")) then
         for i, a in ipairs(cmd) do
-            if a == "--play" or a == "-loglevel" and cmd[i + 1] == "quiet" then
+            if fading and a == "--play" or a == "-loglevel" and cmd[i + 1] == "quiet" then
                 if a == "-loglevel" then cmd[i + 1] = "info" end
                 spawn_opts.stderr = function(_, chunk)
                     if chunk then
@@ -761,7 +762,7 @@ local function start_process(run, gen)
         halt(run)
         if result.code ~= 0 then
             M.stop()
-            return fail("player (" .. cmd[1] .. ") exited with code " .. result.code .. ": " .. vim.trim(result.stderr or ""))
+            return fail("player (" .. player_name .. ") exited with code " .. result.code .. ": " .. vim.trim(result.stderr or ""))
         end
         feed(run, ENDED)
     end)

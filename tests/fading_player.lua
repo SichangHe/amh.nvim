@@ -10,7 +10,7 @@ local function program(name, lines)
     vim.fn.system({ "chmod", "+x", dir .. "/" .. name })
 end
 local function wtts(help)
-    program("wtts", { 'if [ "$1" = --help ]; then echo "' .. help .. '"; exit; fi', "trap 'echo faded >>" .. log .. "; exit 123' TERM", "cat >/dev/null",
+    program("wtts", { 'if [ "$1" = --help ]; then echo "' .. help .. '"; exit; fi', "trap 'echo faded >>" .. log .. "; exit 123' TERM", "cat >" .. dir .. "/played.wav",
         "echo wtts $1 >>" .. log, "echo playing >&2", "[ -e " .. dir .. "/long ] && while :; do sleep 0.02; done", "exit 0" })
 end
 program("ffplay", { "cat >/dev/null", "echo ffplay >>" .. log })
@@ -51,5 +51,38 @@ for _, sound in ipairs({ { "a tone", function() voice.play_earcon("done") end },
     vim.wait(5000, function() local ok, t = pcall(vim.fn.readfile, log); seen = ok and table.concat(t, ",") or ""; return seen:find("faded") ~= nil end, 5)
     ck(sound[1] .. " that is stopped fades, and is not begun again", seen == "wtts --play,faded", seen)
 end
+-- at another speed: made by ffmpeg, stopped and ended just the same
+os.remove(dir .. "/long")
+if vim.fn.executable("ffmpeg") == 0 then program("ffmpeg", { "cat" }) end   -- a machine without it: the sound goes through as it is
+local spoken = require("zulip.local_tts").join_wavs({ { fmt = "\1\0\1\0\128\62\0\0\0\125\0\0\2\0\16\0", data = ("\0\16\0\240"):rep(8000 * 2), bytes_per_s = 32000 } })   -- 2 s
+local function at_speed(stop_after)
+    local code
+    heard()
+    local proc = voice.spawn(fading.cmd(spoken, "atempo=1.400"), { stdin = spoken, text = false }, function(r) code = r.code end)
+    if stop_after then
+        vim.wait(5000, function() return vim.uv.fs_stat(log) ~= nil end, 5)
+        proc:kill(15)
+    end
+    ck("a sound at another speed ends", vim.wait(5000, function() return code ~= nil end, 5), "no end within 5 s")
+    return code, heard()
+end
+local code, l2 = at_speed(false)
+ck("at another speed: played to its end", code == 0 and l2 == "wtts --play", { code, l2 })
+local f = assert(io.open(dir .. "/played.wav", "rb")); local size = #f:read("*a"); f:close()
+if vim.fn.exepath("ffmpeg"):find(dir, 1, true) ~= 1 then ck("at another speed: 2 s take 1.43 s", math.abs(size / 32000 - 2 / 1.4) < 0.06, size / 32000) end
+vim.fn.writefile({}, dir .. "/long")
+code, l2 = at_speed(true)
+ck("at another speed: a stop fades", code == 123 and l2 == "wtts --play,faded", { code, l2 })
+-- stopped as soon as it is started, at any moment of that: nothing plays on
+local mark = "atempo=1.4000" .. vim.fn.getpid()
+for ms = 0, 38, 2 do
+    local ended = false
+    local proc = voice.spawn(fading.cmd(spoken, mark), { stdin = spoken, text = false }, function() ended = true end)
+    vim.wait(ms, function() return false end, 1)
+    proc:kill(15)
+    ck("stopped after " .. ms .. " ms: it ends", vim.wait(3000, function() return ended end, 5), "still there after 3 s")
+end
+local function left() return vim.tbl_filter(function(p) return p.command:find(dir .. "/wtts", 1, true) or p.command:find(mark, 1, true) end, require("zulip.guard").processes()) end
+ck("no player is left", vim.wait(5000, function() return #left() == 0 end, 100), left())
 print(fails == 0 and "ok fading_player" or ("FAILED " .. fails))
 os.exit(fails == 0 and 0 or 1)

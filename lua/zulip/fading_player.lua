@@ -1,7 +1,7 @@
 --- The program that plays a sound and fades it out when it is stopped.
 --- 🧑 Ideally, we only have cuts when the volume is low, or something like that. Otherwise it hurts the ear.
 --- `ffplay` ends at once on a signal, in the middle of the wave: a bang in the speaker. `wtts --play` (from v0.4.14) takes the same signal and fades in 20 ms.
---- It plays 16-bit WAV at normal speed only, on a Mac; all else stays with `voice.play_cmd`.
+--- It plays WAV as it is, on a Mac: another speed, a start inside another format and the like are worked out by `ffmpeg` first (the filters `ffplay` had, so it sounds the same).
 local config = require("zulip.config")
 local M = {}
 
@@ -21,12 +21,28 @@ local function known(program)
     return plays[key]
 end
 
+--- `ffmpeg` works on the whole sound at once, then the player starts. Sound comes in on file 3, as `sh` gives a background program no standard input. A signal to this `sh`, also one that comes before the player runs, is passed on to the player,
+--- whose exit code is its own.
+local FILTERED = [[trap 'stop=1; [ -z "$p" ] || kill -TERM $p 2>/dev/null' TERM
+exec 3<&0
+f=$1; shift
+ffmpeg -loglevel quiet -i - -af "$f" -c:a pcm_s16le -f wav - <&3 | "$@" & p=$!
+exec 3<&-
+[ -z "$stop" ] || kill -TERM $p 2>/dev/null
+wait $p; c=$?
+while kill -0 $p 2>/dev/null; do wait $p; c=$?; done
+exit $c]]
+
 --- The command that plays the sound `bytes` from its standard input and fades on SIGTERM, or nil: use `voice.play_cmd`. It prints on stderr once it plays.
-function M.cmd(bytes)
+--- `filter`: `ffmpeg` audio filters to apply (nil: none).
+function M.cmd(bytes, filter)
     local v = config.voice
     local program = v.local_tts[1]
-    if #v.via > 0 or not program or vim.fs.basename(program) ~= "wtts" or not vim.deep_equal(v.play_cmd, DEFAULT_PLAY_CMD) then return nil end
-    local wav = known(program) and require("zulip.local_tts").parse_wav(bytes)
+    if #v.via > 0 or not program or vim.fs.basename(program) ~= "wtts" or not vim.deep_equal(v.play_cmd, DEFAULT_PLAY_CMD) or not known(program) then return nil end
+    if filter then
+        return vim.fn.executable("ffmpeg") == 1 and { "sh", "-c", FILTERED, "sh", filter, program, "--play" } or nil
+    end
+    local wav = require("zulip.local_tts").parse_wav(bytes)
     if not wav or wav.fmt:sub(1, 2) ~= "\1\0" or wav.fmt:sub(15, 16) ~= "\16\0" then return nil end
     return { program, "--play" }
 end

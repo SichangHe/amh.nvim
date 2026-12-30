@@ -9,7 +9,7 @@ setup
 - macOS: allow your terminal to use the microphone in System Settings, Privacy & Security
 - speech is made and recognized by one of these
     - on this machine: `wtts` ([works-tts](https://github.com/SichangHe/works-tts)) and `wstt` ([works-stt](https://github.com/SichangHe/works-stt)), used by default when they are on the `PATH`
-        - `wtts` from v0.4.14 also plays the sounds: one that is stopped fades out, where `ffplay` cuts it with a click (normal speed only)
+        - `wtts` from v0.4.14 also plays the sounds: one that is stopped fades out, where `ffplay` cuts it with a click
     - by agent_manager's voice service, through the private channel `voice-relay`
         - the `zuliprc` must be of the account that the service serves
     - `:ZulipVoiceRemote on|off` uses the service although the local programs are there, to save battery
