@@ -1088,14 +1088,16 @@ function M.no_player()
     return why
 end
 
---- The play command for a prompt or tone, `on_first(ms)` when its player reports the first sound (ffplay's status line; as in `player.lua`).
+--- The play command for a prompt or tone, `on_first(ms)` when its player reports the first sound (the first output of ffplay or `wtts --play`; as in `player.lua`).
 local function play_now(bytes, on_exit)
-    if M.no_player() then
+    local fading = require("zulip.fading_player").cmd(bytes)
+    if not fading and M.no_player() then
         vim.schedule(on_exit)
         return { kill = function() end }
     end
-    local cmd, asked, first = vim.deepcopy(config.voice.play_cmd), vim.uv.now(), nil
+    local cmd, asked, first = fading or vim.deepcopy(config.voice.play_cmd), vim.uv.now(), nil
     local opts = { stdin = bytes, text = false }
+    if fading then opts.stderr = function(_, chunk) if chunk and not first then first = vim.uv.now() end end end
     for i, a in ipairs(cmd) do
         if cmd[1]:match("ffplay$") and a == "-loglevel" and cmd[i + 1] == "quiet" then
             cmd[i + 1] = "info"
@@ -1158,9 +1160,10 @@ function M.play_loading(then_do)
     local state = { stopped = false }
     require("zulip.audio").play({ max_ms = 600000 }, function(done)
         local function cycle(result)
-            if state.stopped or M.no_player() or result and result.code ~= 0 then done(); if then_do then then_do() end return end
+            local fading = require("zulip.fading_player").cmd(ringback)
+            if state.stopped or not fading and M.no_player() or result and result.code ~= 0 then done(); if then_do then then_do() end return end
             M.mute_until_ms = vim.uv.now() + 2350
-            state.proc = spawn(config.voice.play_cmd, { stdin = ringback, text = false }, cycle)
+            state.proc = spawn(fading or config.voice.play_cmd, { stdin = ringback, text = false }, cycle)
         end
         cycle()
         return function() state.stopped = true; if state.proc then pcall(function() state.proc:kill(15) end) end end

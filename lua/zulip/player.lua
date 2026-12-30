@@ -716,14 +716,16 @@ local function start_process(run, gen)
         vim.list_extend(cmd, { "-af", ("adelay=%d:all=1"):format(lead_ms) })
     end
     vim.list_extend(cmd, vim.list_slice(config.voice.play_cmd, 2))
+    local fading = speed == 1 and wav and require("zulip.fading_player").cmd(bytes)
+    if fading then cmd = fading end
     log("player: start %s at chunk %d (+%d ms), %d bytes, %d chunk(s)", cmd[1], run.idx, offset_ms, #bytes, #bundle.texts)
     -- ffplay prints its status line (to stderr) once audio runs, but not at -loglevel quiet: the first such output is the "first audio" mark
     local spawn_opts = { stdin = bytes, text = false }
     local errs = ""
-    if trace.active() and cmd[1]:match("ffplay$") then
+    if trace.active() and (fading or cmd[1]:match("ffplay$")) then
         for i, a in ipairs(cmd) do
-            if a == "-loglevel" and cmd[i + 1] == "quiet" then
-                cmd[i + 1] = "info"
+            if a == "--play" or a == "-loglevel" and cmd[i + 1] == "quiet" then
+                if a == "-loglevel" then cmd[i + 1] = "info" end
                 spawn_opts.stderr = function(_, chunk)
                     if chunk then
                         if #errs < 2000 then errs = errs .. chunk end

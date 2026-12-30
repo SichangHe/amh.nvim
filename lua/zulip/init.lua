@@ -57,6 +57,7 @@ function M.setup(opts)
         v.remote and "voice service (voice.remote)" or #v.local_tts > 0 and ("local: " .. table.concat(v.local_tts, " ")) or "voice service",
         #v.via > 0 and table.concat(v.via, " ") or "none", tostring(vim.fn.executable("wtts") == 1), tostring(vim.fn.executable("wstt") == 1))
     require("zulip.local_tts").warm()
+    require("zulip.fading_player").cmd("")   -- asks `wtts` now, so that the first sound knows
     local voice = require("zulip.voice")
     local player = require("zulip.player")
     vim.api.nvim_create_user_command("ZulipSwitch", function(command)
