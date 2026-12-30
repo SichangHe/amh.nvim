@@ -22,22 +22,23 @@ local function known(program)
 end
 
 --- `ffmpeg` works on the whole sound at once, then the player starts. Sound comes in on file 3, as `sh` gives a background program no standard input. A signal to this `sh`, also one that comes before the player runs, is passed on to the player,
---- whose exit code is its own.
-local FILTERED = [[trap 'stop=1; [ -z "$p" ] || kill -TERM $p 2>/dev/null' TERM
+--- whose exit code is its own (123: stopped); again and again until it has ended, as a signal that comes while the player is just being started is lost.
+local FILTERED = [[end_player() { while kill -TERM $p 2>/dev/null; do sleep 0.05; done; }
+trap 'stop=1; [ -z "$p" ] || end_player' TERM
 exec 3<&0
 f=$1; shift
 ffmpeg -loglevel quiet -i - -af "$f" -c:a pcm_s16le -f wav - <&3 | "$@" & p=$!
 exec 3<&-
-[ -z "$stop" ] || kill -TERM $p 2>/dev/null
+[ -z "$stop" ] || end_player
 wait $p; c=$?
-while kill -0 $p 2>/dev/null; do wait $p; c=$?; done
+[ -z "$stop" ] || c=123
 exit $c]]
 
 --- The command that plays the sound `bytes` from its standard input and fades on SIGTERM, or nil: use `voice.play_cmd`. It prints on stderr once it plays.
 --- `filter`: `ffmpeg` audio filters to apply (nil: none).
 function M.cmd(bytes, filter)
     local v = config.voice
-    local program = v.local_tts[1]
+    local program = (v.local_tts or {})[1]
     if #v.via > 0 or not program or vim.fs.basename(program) ~= "wtts" or not vim.deep_equal(v.play_cmd, DEFAULT_PLAY_CMD) or not known(program) then return nil end
     if filter then
         return vim.fn.executable("ffmpeg") == 1 and { "sh", "-c", FILTERED, "sh", filter, program, "--play" } or nil
