@@ -111,6 +111,21 @@ function M.ramp_in(wav, skip)
     return { fmt = wav.fmt, data = ffi.string(x, n * 2), bytes_per_s = wav.bytes_per_s }
 end
 
+--- The WAV `bytes` without the silence after its last sound but for `keep_ms`, and its new length in ms; nil when there is nothing to cut (or it is no 16-bit mono WAV).
+--- The engine ends every text with about 0.5 s of silence, and what follows a spoken name waits for its end (the web's relay does the same, `trimEnd`).
+function M.trim_end(bytes, keep_ms)
+    local w = M.parse_wav(bytes)
+    local x, n = nil, 0
+    if w then x, n = samples_of(w) end
+    if not x then return nil end
+    local last = n
+    while last > 0 and math.abs(x[last - 1]) < 50 do last = last - 1 end   -- -56 dBFS: under the quietest end of a word
+    local keep = last + math.floor(w.bytes_per_s / 2 * keep_ms / 1000)
+    if last == 0 or keep >= n then return nil end
+    local out, _, ms = M.join_wavs({ { fmt = w.fmt, data = w.data:sub(1, keep * 2), bytes_per_s = w.bytes_per_s } })
+    return out, ms
+end
+
 --- One WAV from several of the same format, with each part's start in milliseconds.
 function M.join_wavs(wavs)
     local parts, offsets, t = {}, {}, 0

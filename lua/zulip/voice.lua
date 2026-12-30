@@ -361,13 +361,14 @@ end
 local spawn = M.spawn
 
 --- Speech for `texts` (a few chunks) in one request, as a bundle starting at chunk `first_idx`; `on_done(err, bundle)`.
+--- `opts.prompt`: a name or short prompt, wanted without the silence at its end (the service cuts it; `say` cuts local speech).
 function M.tts(texts, first_idx, on_done, opts)
     local local_tts = require("zulip.local_tts")
     local function from_server()
         log("tts: %d chunk(s) from the voice service", #texts)
         local started = vim.uv.now()
         with_relay(on_done, function()
-            call("tts", { texts = texts, ahead = opts and opts.ahead or nil }, function(err, result)
+            call("tts", { texts = texts, ahead = opts and opts.ahead or nil, prompt = opts and opts.prompt or nil }, function(err, result)
                 if err then
                     log("tts: voice service failed: %s", tostring(err))
                     return on_done(err)
@@ -1180,12 +1181,13 @@ function M.prepare_say(text)
         say_waiting[text] = nil
         for _, cb in ipairs(waiting) do cb(err, bundle) end
         if #waiting == 0 and bundle then M.fetch(bundle, function(e) if not e and bundle.bytes then M.say_cache[text] = bundle end end) end
-    end, { front = true })
+    end, { front = true, prompt = true })
 end
 
 --- Say a short confirmation such as "back three", then call `then_do(ok)` (also when speech fails, at once, so a command never waits on it).
 --- `ok` is false when nothing was spoken (no speech, or none within 4 s): the caller can play a tone instead, so a sound never silently disappears.
 M.saying = 0 -- prompts being made or spoken (`say`)
+M.SAY_TAIL_MS = 120 -- silence kept after a prompt: ffplay on macOS drops up to its last 30 ms (`EARCON_TAIL_MS`)
 --- `on_made`: told once when its speech is there, also when the prompt was stopped meanwhile (`stop_making`; it is then kept for the next time).
 function M.say(text, then_do, on_made)
     then_do = then_do or function() end
@@ -1227,6 +1229,8 @@ function M.say(text, then_do, on_made)
             end
             if M.making == finish then M.making = nil end
             pcall(function() timer:stop() end)   -- it plays: its end (not the 4 s wait) finishes it
+            local cut, cut_ms = require("zulip.local_tts").trim_end(bundle.bytes, M.SAY_TAIL_MS)
+            if cut then bundle.bytes, bundle.durationMs = cut, cut_ms end
             require("zulip.audio").play({ max_ms = (bundle.durationMs or 1500) + 3000 }, function(play_done)
                 log("say %q: playing (%d ms after asked)", text, vim.uv.now() - asked)
                 M.mute_until_ms = vim.uv.now() + (bundle.durationMs or 1500) + 350
@@ -1237,7 +1241,7 @@ function M.say(text, then_do, on_made)
                 return function() pcall(function() proc:kill(15) end) end
             end)
         end)
-    end, { front = true })
+    end, { front = true, prompt = true })
 end
 
 --- Stops the prompt whose speech is still being made, if any (`audio.cancel` stops one that plays): it ends now and is not played when its speech comes.
@@ -1255,7 +1259,7 @@ function M.warm_say(texts)
         if not M.say_cache[text] then
             M.tts({ text }, 0, function(err, bundle)
                 if not err and bundle and bundle.bytes then M.say_cache[text] = bundle end
-            end, { ahead = true })
+            end, { ahead = true, prompt = true })
         end
     end
 end

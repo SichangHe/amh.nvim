@@ -26,6 +26,24 @@ ck("half a sample is dropped", odd.data == speech.data, #odd.data)
 local cut = tts.ramp_in(speech, 24060)
 ck("a start in the middle rises from silence", at(cut, 12030) == 0 and math.abs(at(cut, 12031)) < 600, at(cut, 12031))
 ck("and only the first 5 ms change", cut.data:sub(1, 24060) == speech.data:sub(1, 24060) and cut.data:sub(24060 + 241) == speech.data:sub(24060 + 241))
+-- a name ends soon after its last sound: the message behind it waits for the end of the clip
+local quiet_end = tts.join_wavs({ clip(24000, function(i) return i < 12000 and 9000 * math.sin(2 * math.pi * 220 * i / 24000) or 3 end) })
+local short, short_ms = tts.trim_end(quiet_end, 120)
+ck("the silence at the end is cut", short_ms and math.abs(short_ms - 620) <= 1, short_ms)
+ck("no sound is cut", short and tts.parse_wav(short).data == tts.parse_wav(quiet_end).data:sub(1, #tts.parse_wav(short).data))
+ck("nothing left to cut", short and tts.trim_end(short, 120) == nil)
+ck("all silence stays", tts.trim_end(tts.join_wavs({ clip(2400, function() return 0 end) }), 120) == nil)
+ck("another format stays", tts.trim_end("\0\0\0\28ftypM4A ", 120) == nil)
+-- and `say` plays it cut, whoever made it
+do
+    local voice, played = require("zulip.voice"), nil
+    voice.say_cache.beta = { bytes = quiet_end, durationMs = 1000 }
+    package.loaded["zulip.audio"] = { play = function(opts, start) played = opts.max_ms; start(function() end) end }
+    voice.no_player = function() return "none here" end
+    voice.say("beta")
+    vim.wait(1000, function() return played end)
+    ck("a prompt plays without its end", played and math.abs(played - 3620) <= 1, played)
+end
 -- the engine writes 32-bit float samples
 local function float_clip(n, f, fmt_f)
     local x = ffi.new("float[?]", n)
