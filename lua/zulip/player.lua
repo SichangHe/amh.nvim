@@ -760,7 +760,8 @@ local function start_process(run, gen)
         result.stderr = result.stderr or errs
         M.procs[proc_key] = nil
         M.audio_end_ms = vim.uv.now()
-        log("player: exit code %d after %d ms%s%s", result.code, vim.uv.now() - started_ms, play.late_ms > 0 and (", of which the sound stood still for %d ms"):format(play.late_ms) or "", (M.run ~= run or run.gen ~= epoch) and " (superseded)" or "")
+        if play.late_ms > 0 then log("player: the sound stood still for %d ms", play.late_ms) end
+        log("player: exit code %d after %d ms%s", result.code, vim.uv.now() - started_ms, (M.run ~= run or run.gen ~= epoch) and " (superseded)" or "")
         if M.run ~= run or run.gen ~= epoch then
             return
         end
