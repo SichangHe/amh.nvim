@@ -24,6 +24,7 @@ local EARCON = { ready = "ready", command = "command", done = "done", cancel = "
     updated = "updated", interrupted = "interrupted", disconnected = "disconnected", limited = "limited", notice = "notice", reload = "reload", ["end"] = "end" }
 local timers, rows_by_name = {}, {}
 local rows_seen = {}   -- every thread shown or listed, by name: a late reply may be for one that has left the list
+local session_run   -- the reading loaded at a session's start
 local after_session   -- the core's answer, at a session's start, to what follows it (`decide_after_session`)
 local seen_utt, dictating, last_key, was_playing, had_content, was_run = 0, false, nil, false, false, nil
 local poll
@@ -148,6 +149,7 @@ local AUTOPLAY = 2   -- `dict_send_now`: 1 resume reading, 2 autoplay
 --- At a session's start: what the core says follows it, from whether a reading plays now (read by the next `act.play`; any other reading act drops it).
 local function decide_after_session()
     local run = player.run
+    session_run = run
     -- a hold (command mode, a switch) is not the human's stop: such a reading counts as playing and comes back (else it seems to pause at random)
     local playing = run ~= nil and not player.paused() and (player.held() or run.state == "playing" or run.state == "loading")
     local ok, f = pcall(function() return lib.dict_send_now end)
@@ -162,7 +164,9 @@ function act.play()
     -- what follows a reply or command session is the core's (`app.rs` `after_dictation`, as the web's `dict_send_now`/`dict_finish`): the reading comes back only when
     -- it was playing as the session opened, else autoplay. The last reply must not be read again after each reply: the core's Play after a session
     -- (asked because a run was loaded) continued a run the human had paused, or one held in a message already read, and the agent's last reply played again
-    if player.run and after == AUTOPLAY then player.stop() end
+    -- (a reading that began since is no such run: stopped here, the answer to a command was loaded twice, and the switch waiting for its end was lost)
+    if player.run and after == AUTOPLAY and player.run == session_run then player.stop() end
+    session_run = nil
     if player.run then
         player.continue()
     else   -- nothing loaded (e.g. after a switch): continue this conversation's reading where it stopped

@@ -868,6 +868,7 @@ end
 function M.read(buf, key, messages, idx, mark, started)
     if voice.no_player() then return end
     trace.begin("read")
+    local waiting = M.run and M.run.key == key and M.on_idle or nil
     drop_run(true)   -- a hold outlives the reading it was made on: the core keeps it for the next one
     local ok, lib = pcall(core.lib)
     if not ok then
@@ -890,7 +891,7 @@ function M.read(buf, key, messages, idx, mark, started)
     end
     if #run.items > 0 then
         log("player: reading %d message(s) of buffer %d from chunk %d, follow %s", #run.items, buf, run.idx, run.following and "on" or "OFF (voice.follow is " .. tostring(config.voice.follow) .. ")")
-        M.run = run
+        M.run, M.on_idle = run, waiting   -- what waits for the end of this thread's reading (a switch) waits for the new one
         local held = band(hstep(6), 8) ~= 0   -- a hold is on: this reading waits for the release instead of talking over the human
         run.ticker = vim.uv.new_timer()
         run.ticker:start(TICK_MS, TICK_MS, vim.schedule_wrap(function()
@@ -1133,7 +1134,7 @@ function M.replay_chunk()
     end
 end
 
---- Run `fn` now, or when the reading in progress ends (not if it is stopped or replaced).
+--- Run `fn` now, or when the reading in progress ends (not if it is stopped, or replaced by one of another thread).
 function M.after_reading(fn)
     if M.run then
         local prev = M.on_idle   -- queue behind an earlier waiter instead of replacing it

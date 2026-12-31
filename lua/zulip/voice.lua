@@ -1054,7 +1054,7 @@ end
 
 --- Play a short tone sequence: `ready`, `done` or `error`; the microphone ignores it meanwhile.
 M.EARCON_NOTES = { ready = { 880, 1320 }, done = { 1320, 880 }, cancel = { 1319, 1047, 784 }, command = { 740, 0, 740 }, tick = { 1568 }, empty = { 1100, 0, 1100 },
-    error = { 1400, 1000, 1400, 1000 }, pulseInput = { 220, 0, 330 }, pulseCommand = { 220, 0, 220 }, nothing = { 587, 440 }, reload = { 784, 1047, 0, 1568 }, notice = { 1047, 1319, 1568 },
+    error = { 1400, 1000, 1400, 1000 }, pulseInput = { 220, 0, 330 }, pulseCommand = { 220, 0, 220 }, nothing = { 587, 440 }, no_earlier = { 587, 440 }, reload = { 784, 1047, 0, 1568 }, notice = { 1047, 1319, 1568 },
     updated = { 988, 740, 988 }, interrupted = { 1000, 850, 720, 620 }, disconnected = { 880, 440, 220 }, limited = { 1568, 0, 1568, 0, 1568 }, ["end"] = { 587, 440 } }   -- end: the end-of-reading tone (the core's `QueueEnd`, the old `nothing` tone)
 
 --- Sounds all belong to the core: a sound asked for here is an event of the core's one queue, which says when it plays (`handsfree.act.sound` then calls `play_earcon`).

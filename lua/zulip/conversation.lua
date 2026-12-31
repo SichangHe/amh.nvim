@@ -238,9 +238,15 @@ local function carry_out(buf, conversation, o, forward, quiet)
     if quiet then return false end
     if o.end_ then
         player.stop()
+        voice.earcon("nothing")   -- said, not only shown: a silent skip seems to hang
         vim.notify("zulip voice: end of messages")
-    elseif o.no_earlier then fail("no earlier message")
-    elseif o.nothing then fail("no message from others to read here") end
+    elseif o.no_earlier then
+        voice.earcon("no_earlier")
+        fail("no earlier message")
+    elseif o.nothing then
+        voice.earcon("nothing")
+        fail("no message from others to read here")
+    end
     return false
 end
 
@@ -1098,12 +1104,15 @@ end
 
 -- Agents switch the conversation in Neovim too.
 --- Follow the last `[switch: TASK]` line in the new `messages` of `buf`, in the window showing it:
---- at once, or after the reading in progress ends. An unknown task only warns.
+--- at once when the message only says that what the human asked for is open (the web's `isOpened`), else after the reading in progress ends. An unknown task only warns.
 function M.switch_to(buf, messages)
-    local task
+    local task, asked
     for _, message in ipairs(messages) do
+        local first = vim.iter(vim.split(message.content, "\n")):find(function(line) return vim.trim(line) ~= "" and not line:match("^%[.-%]%s*$") end)
+        local opened = first ~= nil and (vim.trim(first) == "Chat opened." or vim.trim(first) == "Agent started.")
         for line in message.content:gmatch("[^\n]+") do
-            task = line:match("^%[switch: (.-)%]%s*$") or task
+            local to = line:match("^%[switch: (.-)%]%s*$")
+            if to then task, asked = to, opened end
         end
     end
     local win = vim.fn.bufwinid(buf)
@@ -1111,7 +1120,7 @@ function M.switch_to(buf, messages)
         return
     end
     task = vim.trim(task):gsub("%.md$", "")
-    player.after_reading(function()
+    local function go()
         if vim.api.nvim_win_is_valid(win) then
             vim.api.nvim_set_current_win(win)
             require("zulip.sidebar").find_or_fetch(function()
@@ -1120,7 +1129,8 @@ function M.switch_to(buf, messages)
                 vim.notify("zulip: no conversation for " .. task, vim.log.levels.WARN)
             end)
         end
-    end)
+    end
+    if asked then go() else player.after_reading(go) end
 end
 
 --- Show `conversation` and load its messages:
