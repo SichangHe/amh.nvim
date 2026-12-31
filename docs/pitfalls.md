@@ -21,6 +21,7 @@ before you change the voice core's functions
 before you start a process or read its output
 - libraries inside an engine print to its standard output too ("Using cached model at: ..."): accept only lines of the expected form (`local_tts`)
 - `ffplay` cannot fade when stopped, and feeding it bit by bit from Neovim would leave gaps whenever Neovim is busy: hence `wtts --play`
+- a player process that lives says nothing about sound: while the output device changes (AirPods), macOS may start no sound for many seconds. `wtts --play` goes on from where it was and prints `late N` (ms); any player that runs 3 s past the end of its sound is ended and its chunks are read again, once (`hung` in `lua/zulip/player.lua`, `tests/player_hangs.lua`)
 - a signal to a program that `sh` is just starting can be lost, in the child before `exec` or in `sh` before `wait`: repeat it until the program is gone (`fading_player.lua`; `tests/fading_player.lua` stops at every moment of the start)
 - `ffplay -ss` on a piped WAV stops after under 1 s and exits with 0: cut the WAV in Lua (`player.lua`), `-ss` only for other formats
 

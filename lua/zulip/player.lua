@@ -723,13 +723,30 @@ local function start_process(run, gen)
     -- ffplay prints its status line (to stderr) once audio runs, but not at -loglevel quiet: the first such output is the "first audio" mark
     local spawn_opts = { stdin = bytes, text = false }
     local errs = ""
+    local play = { item = item, bundle = bundle, offset_ms = offset_ms, started_ms = started_ms + lead_ms, speed = speed, from = flat_of(run, run.i, run.idx), alive_ms = 0, late_ms = 0 }
+    -- how long the player should take; not known: nil
+    local sound_ms = wav and #wav.data / wav.bytes_per_s * 1000 - offset_ms or bundle.durationMs and bundle.durationMs - offset_ms
+    play.takes_ms = sound_ms and math.max(0, sound_ms) / speed + lead_ms
+    -- `wtts --play` says `late N` when the sound stood still (the output device changed) and it goes on N ms later than planned: the position waits too
+    if fading then
+        spawn_opts.stderr = function(_, chunk)
+            if not chunk then return end
+            if #errs < 2000 then errs = errs .. chunk end
+            local late = tonumber(chunk:match(".*late (%d+)\n"))
+            if late then
+                play.started_ms, play.late_ms = play.started_ms + late - play.late_ms, late
+            end
+        end
+    end
     if trace.active() and (fading or cmd[1]:match("ffplay$")) then
         for i, a in ipairs(cmd) do
             if fading and a == "--play" or a == "-loglevel" and cmd[i + 1] == "quiet" then
                 if a == "-loglevel" then cmd[i + 1] = "info" end
+                local before = spawn_opts.stderr
                 spawn_opts.stderr = function(_, chunk)
-                    if chunk then
-                        if #errs < 2000 then errs = errs .. chunk end
+                    if before then before(_, chunk) end
+                    if chunk and (not fading or chunk:find("playing", 1, true)) then
+                        if not before and #errs < 2000 then errs = errs .. chunk end
                         vim.schedule(function()
                             trace.mark("first_audio", "first audio (approximate: first ffplay stderr output)")
                             trace.finish()
@@ -743,7 +760,7 @@ local function start_process(run, gen)
         result.stderr = result.stderr or errs
         M.procs[proc_key] = nil
         M.audio_end_ms = vim.uv.now()
-        log("player: exit code %d after %d ms%s", result.code, vim.uv.now() - started_ms, (M.run ~= run or run.gen ~= epoch) and " (superseded)" or "")
+        log("player: exit code %d after %d ms%s%s", result.code, vim.uv.now() - started_ms, play.late_ms > 0 and (", of which the sound stood still for %d ms"):format(play.late_ms) or "", (M.run ~= run or run.gen ~= epoch) and " (superseded)" or "")
         if M.run ~= run or run.gen ~= epoch then
             return
         end
@@ -764,21 +781,45 @@ local function start_process(run, gen)
             M.stop()
             return fail("player (" .. player_name .. ") exited with code " .. result.code .. ": " .. vim.trim(result.stderr or ""))
         end
+        run.hung = nil
         feed(run, ENDED)
     end)
     trace.mark("spawned", "player spawned", cmd[1])
     M.procs[proc_key] = run.proc
-    run.play = { item = item, bundle = bundle, offset_ms = offset_ms, started_ms = started_ms + lead_ms, speed = speed }
+    run.play = play
     prepare_ahead(run)
     feed(run, STARTED, gen, 0)
     -- the position is this process's from now on: a pause before the first tick must not save the previous chunk's (the replay would be empty)
     if M.run == run then nav.event(run.key, ("P %d"):format(seek_ms)) end
 end
 
+--- How long after its sound should be over a player may still run.
+M.HUNG_MS = 3000
+--- A player that runs on long after its sound should be over hangs, e.g. since the output device changed: a living process says nothing about sound.
+--- Where it stopped is not known, so its chunks are read again; when they hang once more, the reading stops.
+--- The time is counted in ticks, so that neither a sleeping Mac nor a busy editor looks like a hang.
+local function hung(run, p)
+    local now = vim.uv.now()
+    p.alive_ms = p.alive_ms + math.min(now - (p.ticked_ms or now), 2 * TICK_MS)
+    p.ticked_ms = now
+    if not p.takes_ms or p.alive_ms < p.takes_ms + p.late_ms + M.HUNG_MS then return false end
+    log("player: still running %d ms after it started, its sound takes %d ms: it hangs", p.alive_ms, p.takes_ms)
+    halt(run)
+    if run.hung == p.from then
+        M.stop()
+        fail("the sound output hangs; the reading stopped")
+    else
+        run.hung = p.from
+        feed(run, PLAY, flat_of(run, #run.items + 1, 0), p.from)
+    end
+    return true
+end
+
 --- Every `TICK_MS` of a reading: report crossing into the bundle's next chunk, highlight the sentence being spoken, and let the core
 --- check for stalls and retry errors.
 local function tick(run)
     local p = run.play
+    if p and hung(run, p) then return end
     if p then
         local position_ms = p.offset_ms + (vim.uv.now() - p.started_ms) * p.speed
         -- when the chunk's end is crossed is the core's (`pace_boundary`, the web's too); the process plays the bundle's chunks one after another,

@@ -1097,7 +1097,7 @@ local function play_now(bytes, on_exit)
     end
     local cmd, asked, first = fading or vim.deepcopy(config.voice.play_cmd), vim.uv.now(), nil
     local opts = { stdin = bytes, text = false }
-    if fading then opts.stderr = function(_, chunk) if chunk and not first then first = vim.uv.now() end end end
+    if fading then opts.stderr = function(_, chunk) if chunk and not first and chunk:find("playing", 1, true) then first = vim.uv.now() end end end
     for i, a in ipairs(cmd) do
         if cmd[1]:match("ffplay$") and a == "-loglevel" and cmd[i + 1] == "quiet" then
             cmd[i + 1] = "info"
