@@ -20,6 +20,8 @@ before you change the voice core's functions
 
 before you start a process or read its output
 - libraries inside an engine print to its standard output too ("Using cached model at: ..."): accept only lines of the expected form (`local_tts`)
+- `ffplay` cannot fade when stopped, and feeding it bit by bit from Neovim would leave gaps whenever Neovim is busy: hence `wtts --play`
+- a signal to a program that `sh` is just starting can be lost, in the child before `exec` or in `sh` before `wait`: repeat it until the program is gone (`fading_player.lua`; `tests/fading_player.lua` stops at every moment of the start)
 - `ffplay -ss` on a piped WAV stops after under 1 s and exits with 0: cut the WAV in Lua (`player.lua`), `-ss` only for other formats
 
 before you write a test or a comment

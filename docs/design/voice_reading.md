@@ -7,7 +7,7 @@ above: [voice](../voice.md)
 `lua/zulip/player.lua`: reading
 - run: queue of items (message, blocks, chunks); `i` item, `idx` 0-based chunk, `state`
 - decisions: the core's `play` machine (as the web `player.mjs`); its items are all chunks of the run in a row (`pos_of`, `flat_of`)
-    - `feed` steps it and runs its actions: silence → `halt`; chunk ended → cursor to that chunk's end, `mark` messages finished; chunk started → highlight; load → `get_bundle`; start → `play_cmd`
+    - `feed` steps it and runs its actions: silence → `halt`; chunk ended → cursor to that chunk's end, `mark` messages finished; chunk started → highlight; load → `get_bundle`; start → `play_cmd`, or the player that fades out when stopped (`fading_player.lua`: `wtts --play`, behind `ffmpeg` for another speed or format)
     - failed or timed-out load: core retries with backoff (status `⚠ Retrying`), one notification per chunk
     - `paused` (human) vs `held` (dictation, `may_play` 0) kept in Lua; a step while paused/held stays pending (`moved`) until resume
 - a bundle plays in one `play_cmd` process, the WAV cut in Lua at the chunk's offset (`-ss` only for other formats: [traps](../pitfalls.md)); a 100 ms ticker maps elapsed time to the chunk: crossing into the next one is a core `boundary`, else sentence highlight
