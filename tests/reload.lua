@@ -132,6 +132,16 @@ local quit_logged = false
 for _, l in ipairs(nv.log_lines()) do if l:find("wstt quit exited", 1, true) then quit_logged = true end end
 check("a still-silent stream runs wstt quit and restarts", quit_logged and nv.listener ~= nil and nv.listener ~= deaf, true)
 nv.STREAM_DEAD_MS = 10000
+-- while wstt says that it waits for the microphone, a keyword without a transcript is no reason to restart it
+local waiting = nv.listener
+nv.KWS_DEAF_MS = 600
+waiting.recorder.handlers.on_kws("TORNADO", 1)
+for _ = 1, 8 do
+    waiting.recorder.handlers.on_mic_wait()
+    vim.wait(200, function() return nv.listener ~= waiting end, 20)
+end
+check("no restart while the microphone gives no sound", nv.listener == waiting and not waiting.restarting, true)
+waiting.kws_ms, nv.KWS_DEAF_MS = nil, 8000
 -- a keyword and no transcript after it (the stream hears but delivers nothing) is a dead stream too
 local kws_deaf = nv.listener
 kws_deaf.recorder.handlers.on_kws("TORNADO", 1)

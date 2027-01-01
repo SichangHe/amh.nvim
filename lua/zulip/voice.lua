@@ -1407,6 +1407,8 @@ function M.listen_stream(on_text, on_done, on_kws)
             if on_kws(word, tr, seconds, id) then listener.hit = { id = id, seconds = seconds or 0 } end
         end or nil,
         on_partial = partial,
+        -- no sound, so no transcript can come: the keyword's wait for one counts from here, else a working wstt is restarted
+        on_mic_wait = function() if listener.kws_ms then listener.kws_ms = vim.uv.now() end end,
         on_speech = function(on) if listener.recorder.mode == "standby" or not on then require("zulip.handsfree").speech(on, stream.id(tr)) end end,
         on_done = function(seconds)
             local hf = require("zulip.handsfree")

@@ -97,6 +97,7 @@ function M.listen(on_text, on_done, on_kws)
             for _, item in ipairs(parse(data)) do
                 if item.kind == "kws" then log("remote stt: keyword %s at %.2f s of the take", item.word, item.seconds) keyword(item.word, item.seconds)
                 elseif item.kind == "speech" then hf.speech(item.on, id)
+                elseif item.kind == "mic_wait" then last_frame_ms = vim.uv.now()   -- no sound to send: wstt opens the microphone again by itself
                 elseif item.kind == "mic" then log("remote stt: microphone %s from %.2f s of the take", item.name, item.seconds) end
             end
         end,

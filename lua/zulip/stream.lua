@@ -17,6 +17,7 @@
 --- speech detector) tell when the human talks: it stops the app's own prompts, as the first words of a text do while the large model runs. Only used from a wstt that knows `--audio-to`
 --- (v0.12.17): the one before also tells them without echo cancellation, where the prompts themselves count as speech.
 --- `mic: NAME T` (with `--device NAME|default`): the microphone in use, at the start and at each change; the take goes on across a change, the time without a microphone is silence in it.
+--- `mic-wait: T` (wstt v0.12.20), every 2 to 3 s while the microphone gives no sound, e.g. as macOS changes to AirPods: wstt opens it again by itself, `mic:` follows.
 --- `done: T`: everything said before audio second T is transcribed and printed (or had no words); the core waits for it instead of guessing from the text whether a reply is complete.
 --- `lost: T1 T2`: the model failed twice on the speech between those seconds, its words never come: the human is told.
 local config = require("zulip.config")
@@ -109,6 +110,11 @@ function M.parser()
                 local mic, mic_s = buf:match("^mic: (.*) ([%d.]+)$")
                 if mic then
                     items[#items + 1] = { kind = "mic", name = mic, seconds = tonumber(mic_s) }
+                    goto continue
+                end
+                local waiting_s = tonumber(buf:match("^mic%-wait: ([%d.]+)$"))
+                if waiting_s then
+                    items[#items + 1] = { kind = "mic_wait", seconds = waiting_s }
                     goto continue
                 end
                 local done = tonumber(buf:match("^done: ([%d.]+)$"))
@@ -216,7 +222,12 @@ function M.start(language, handlers, standby)
                         rec.mode = item.mode
                     elseif item.kind == "speech" then
                         if tells_speech and handlers.on_speech then handlers.on_speech(item.on) end
+                    elseif item.kind == "mic_wait" then
+                        if not rec.mic_waits then log("stream: no sound from the microphone at %.2f s of the take, wstt waits for it", item.seconds) end
+                        rec.mic_waits = true
+                        if handlers.on_mic_wait then handlers.on_mic_wait() end
                     elseif item.kind == "mic" then
+                        rec.mic_waits = nil
                         log("stream: microphone %s from %.2f s of the take", item.name, item.seconds)
                     elseif item.kind == "lost" then
                         log("stream: %.1f s of speech could not be transcribed", item.seconds)
