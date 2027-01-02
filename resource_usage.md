@@ -24,6 +24,7 @@ Static check at 88be533. Nothing was run. CPU, RAM and disk rates are unmeasured
 - No heavy write loop was found. These locations grow because no code here deletes old files:
     - downloaded uploads and PDF previews in the cache directory `zulip`
     - old versions of the voice core library in the data directory
+- The speech of the last 4 messages it was made for stays in memory, so that "back" is quick: about 0.5 MB a chunk, 2 to 20 MB for usual messages.
 - The recent-voice recorder is off by default. When on, it writes 20 s audio pieces at 32 kbit/s, and a running recorder reuses at most 60 piece names (about 5 MB).
 - Pieces left by a Neovim that crashed stay on disk on purpose: recordings are not to be deleted (`guard.lua`). `reap_recent` only stops the leftover recorder. They can grow large, so check the size of `zulip_recent` now and then.
 

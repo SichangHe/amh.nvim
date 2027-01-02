@@ -168,9 +168,28 @@ end
 
 local RELOAD_MOVE_MS = 200
 
+local MADE_MESSAGES = 4
+local made = {}   -- latest first: { id, bundles }, the local speech of the last MADE_MESSAGES messages it was made for (about 0.5 MB a chunk), so "back" need not wait for it to be made again
+
+--- Keeps `bundle`, speech just made for message `id`.
+local function keep_made(id, bundle)
+    local _, m = vim.iter(ipairs(made)):find(function(_, m) return m.id == id end)
+    m = m or { id = id, bundles = {} }
+    made = vim.list_extend({ m }, vim.iter(made):filter(function(other) return other ~= m end):take(MADE_MESSAGES - 1):totable())
+    table.insert(m.bundles, bundle)
+end
+
+--- The speech kept for message `id` that still says its `chunks` (an edit changes them).
+local function made_for(id, chunks)
+    local m = vim.iter(made):find(function(m) return m.id == id end)
+    return vim.iter(m and m.bundles or {}):filter(function(b)
+        return vim.iter(ipairs(b.texts)):all(function(k, text) return text == chunks[b.firstIdx + k] end)
+    end):totable()
+end
+
 local function item_of(message)
     local parsed = voice.message(message.content)   -- the core's chunking, the same as the web app's
-    local item = { message = message, blocks = parsed.blocks, chunks = parsed.chunks, local_bundles = {}, flying = {}, block_of = parsed.block_of }
+    local item = { message = message, blocks = parsed.blocks, chunks = parsed.chunks, local_bundles = made_for(message.id, parsed.chunks), flying = {}, block_of = parsed.block_of }
     item.n = #item.chunks
     return item
 end
@@ -497,6 +516,7 @@ local function request(item, from, n, callbacks, now)
         end
         if rendered then
             table.insert(item.local_bundles, rendered)
+            keep_made(item.message.id, rendered)
         end
         local function done(fetch_err)
             for _, callback in ipairs(flight.callbacks) do

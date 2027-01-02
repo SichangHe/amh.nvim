@@ -306,9 +306,10 @@ end
 --- "previous message" goes to the message before). Where it goes is the core's (`plan.rs` `jump`), from the chunk playing, else the chunk heard last, else the cursor.
 local function step(buf, conversation, unit, delta, count, restart)
     if not M.shown[buf] then return fail("no message here") end
-    if player.run and player.paused() then player.toggle_pause() end
+    local run = player.run
     local o = ask(buf, conversation, ("N %d %d %d %d %s 0"):format(unit == "message" and 1 or 0, delta, count or 1, restart == false and 0 or 1, anchor(buf)))
     carry_out(buf, conversation, o, true)
+    if run and player.run == run and player.paused() then player.toggle_pause() end   -- nowhere to go: the reading goes on
 end
 
 --- By voice, "previous message": the start of the message before the one being read, whatever chunk is playing (the web app's rule; the keyboard's `step` restarts the current one first).
