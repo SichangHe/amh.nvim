@@ -25,6 +25,7 @@ local EARCON = { ready = "ready", command = "command", done = "done", cancel = "
 local timers, rows_by_name = {}, {}
 local rows_seen = {}   -- every thread shown or listed, by name: a late reply may be for one that has left the list
 local session_run   -- the reading loaded at a session's start
+local moved_past_end = false   -- the last spoken move left nothing to read
 local after_session   -- the core's answer, at a session's start, to what follows it (`decide_after_session`)
 local seen_utt, dictating, last_key, was_playing, had_content, was_run = 0, false, nil, false, false, nil
 local poll
@@ -159,6 +160,11 @@ end
 -- (else its wait ran out while the reading went on, and the reading played on unknown to it: voice core sim `fuzz_polling_shell`)
 function act.play()
     was_playing = false
+    if moved_past_end and not player.run then   -- the core's Play after a move that ended the reading: the rest of the message skipped is not read
+        moved_past_end = false
+        return M.step(TAG.chunk_ended, "", 0)
+    end
+    moved_past_end = false
     local after = after_session
     after_session = nil
     -- what follows a reply or command session is the core's (`app.rs` `after_dictation`, as the web's `dict_send_now`/`dict_finish`): the reading comes back only when
@@ -302,7 +308,7 @@ function act.switch_next(a)
     if row then switch_row(row) else voice.earcon("no_other"); vim.notify("zulip voice: no other conversation") end
 end
 function act.navigate(a)
-    was_playing, after_session = false, nil
+    was_playing, after_session, moved_past_end = false, nil, false
     local nav, ctx = a.nav, M.context_now()
     if not ctx then return end
     -- where it goes is the core's (`nav.lua`): the shell names the move, never the message
@@ -313,6 +319,7 @@ function act.navigate(a)
         player.replay_chunk()
     elseif nav.whole and nav.dir < 0 then ctx.prev_message(nav.count)
     else ctx.step(nav.whole and "message" or "chunk", nav.dir, nav.count) end
+    moved_past_end = not player.run
 end
 --- The core cut the recording at the end word and wants the utterance as a final transcript, to confirm the end.
 function act.flush()
