@@ -38,11 +38,13 @@ voice.tts = function(texts, idx, cb)
 end
 local function kinds() return vim.tbl_map(function(e) return e[1] end, events) end
 local function message(id) return { id = id, sender_id = 2, sender_full_name = "P2", timestamp = 0, content = "Hello there.", flags = { "read" } } end
-local function read()
+local n_read = 0
+local function read()   -- a new message each time: speech made once is kept, and nothing would load
+    n_read = n_read + 1
     local buf = vim.api.nvim_create_buf(false, true)
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "Hello there." })
     events, t0 = {}, vim.uv.now()
-    player.read(buf, "k" .. t0, { message(1) }, 0, function() end)
+    player.read(buf, "k" .. t0, { message(n_read) }, 0, function() end)
 end
 
 do -- slow load: tag 27 on at once, the core's waiting sound about 150 ms in, both off once the audio plays
